@@ -1,7 +1,7 @@
 // Habitants, soldats, bêtes et charrettes.
 import * as T from 'three';
 import { Kit, rng } from './kit.js';
-import { height, EDGES } from './world.js';
+import { height, riverZ, EDGES } from './world.js';
 import { cart } from './buildings.js';
 
 const MAX = 270, SC = 1.32;
@@ -23,19 +23,22 @@ function parts() {
   one('helmR', k => { k.ball(0, 1.02, -0.02, 0.265, '#d9a93c', { sy: 0.85 }).box(0, 0.86, -0.22, 0.42, 0.07, 0.16, '#d9a93c'); for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.32; k.box(0, 1.02 + Math.cos(a) * 0.2, -0.02 - Math.sin(a) * 0.24, 0.09, 0.24, 0.11, '#c22a28', { rx: -a }); } for (const s of [-1, 1]) k.box(s * 0.2, 0.76, 0.06, 0.05, 0.24, 0.14, '#d9a93c'); });
   one('helmG', k => { k.ball(0, 1.02, -0.02, 0.26, '#b9893f', { sy: 0.9 }).cone(0, 1.2, 0, 0.09, 0.22, '#b9893f'); for (const s of [-1, 1]) k.box(s * 0.27, 1.05, 0, 0.05, 0.34, 0.2, '#f2ead8', { rz: -s * 0.35 }); });
   one('armor', k => { for (let i = 0; i < 4; i++) k.cyl(0, 0.24 + i * 0.1, 0, 0.27 + i * 0.012, 0.265 + i * 0.012, 0.09, '#c3c8cf', { seg: 10, jit: 0.02 }); for (const s of [-1, 1]) k.ball(s * 0.27, 0.64, 0, 0.13, '#c3c8cf', { det: 0 }); });
+  one('pagne', k => { k.cyl(0, -0.52, 0, 0.27, 0.36, 0.72, '#ffffff', { jit: 0, seg: 10 }).box(0, -0.42, 0.3, 0.14, 0.6, 0.06, '#eab93c', { jit: 0 }); });
+  one('nemes', k => { k.box(0, 0.74, -0.06, 0.5, 0.46, 0.34, '#eab93c', { jit: 0 }); for (let i = 0; i < 3; i++) k.box(0, 0.79 + i * 0.14, -0.06, 0.52, 0.06, 0.36, '#28456e', { jit: 0 }); });
   return P;
 }
 
 const LOOK = {
   pre: { tunic: ['#9c6b41', '#b98754', '#7d5535', '#c89a68'], leg: ['#8a5a38', '#d9a27a', '#a06c44'], hair: ['#2f2118', '#4a3020', '#6b4326'], skin: ['#c98d63', '#d9a27a', '#b87c55'], sleeve: 0 },
   gaul: { tunic: ['#3f7f4a', '#2f6f9f', '#b8442e', '#d8a23a', '#7a4f8c', '#e3d2a4', '#5a8f8a'], leg: ['#a5452e', '#3b5f7a', '#6d6a3a', '#8a6038', '#c79a4a'], hair: ['#e0a83e', '#c9742a', '#a5552a', '#f0cf74', '#7a4a28'], skin: ['#f0c3a0', '#e8b48e', '#f4cfb0'], sleeve: 1 },
+  egypt: { tunic: ['#fbf4e2', '#fbf4e2', '#fbf4e2', '#f0dcae', '#2f8f9a', '#d9a23a'], leg: ['#b5774a', '#a4683f', '#c48a5a'], hair: ['#1c1410', '#2a1c14', '#18100c'], skin: ['#b5774a', '#a4683f', '#c48a5a', '#8f5834'], sleeve: 0 },
   rome: { tunic: ['#f7f0df', '#f7f0df', '#c8342c', '#e6c98a', '#5f8fb8', '#f0e2c4', '#a8507a'], leg: ['#d9a27a', '#c98d63', '#e8b48e'], hair: ['#2a1c14', '#4a3020', '#6b4326', '#3a2a1e'], skin: ['#e0ab82', '#d9a27a', '#c98d63', '#eab994'], sleeve: 0 },
 };
-export const COUNT = { pre: 26, gaul: 78, rome: 92 };
+export const COUNT = { pre: 26, gaul: 78, rome: 92, egypt: 88 };
 
 export function buildPeople(scene, mat, surface) {
   const P = parts(), I = {}, two = new Set(['leg', 'arm', 'hand']);
-  for (const n in P) { const m = new T.InstancedMesh(P[n], mat, two.has(n) ? MAX * 2 : MAX); m.castShadow = ['leg', 'body', 'head', 'scutum', 'basket', 'cape'].includes(n); m.frustumCulled = false; m.setColorAt(0, new T.Color('#fff')); scene.add(m); I[n] = m; }
+  for (const n in P) { const m = new T.InstancedMesh(P[n], mat, two.has(n) ? MAX * 2 : MAX); m.castShadow = ['leg', 'body', 'head', 'scutum', 'basket', 'cape', 'pagne'].includes(n); m.frustumCulled = false; m.setColorAt(0, new T.Color('#fff')); scene.add(m); I[n] = m; }
   const N = { ...EDGES.N }; let adj = {}, homes = []; const base = new Set(Object.keys(N));
   // réseau des rues : celui du village, plus les routes et constructions du joueur
   function network(nodes, links, hs) { for (const k in N) if (!base.has(k)) delete N[k]; Object.assign(N, nodes); adj = {}; for (const [a, b] of [...EDGES.L, ...links]) { (adj[a] ||= []).push(b); (adj[b] ||= []).push(a); } homes = hs; }
@@ -49,20 +52,21 @@ export function buildPeople(scene, mat, surface) {
     pre: [['sit', 3.4, 3.8, 2.4], ['sit', -3.5, 3.6, -2.2], ['sit', 0.6, 6.4, 3.1], ['sit', -0.8, -2.2, 0], ['hammer', -13, 14.6, 0.3], ['hammer', -14.6, 13.4, 1.2], ['hoe', 13.5, -2.2, 3.1], ['talk', 3, -9.5, 0.7], ['talk', 4.4, -8.4, -2.3], ['fish', 4, 31, 0.2], ['fish', -5, 30, -0.2], ['chop', -30, 9, 1]],
     gaul: [['hammer', -20.4, 11.4, 2], ['talk', 20.6, -0.6, 0.4], ['talk', 21.2, 1, -2.8], ['talk', 25, -0.4, -0.5], ['sit', 19.6, 14.4, 1.6], ['sit', 25.6, 13.4, -1.6], ['sit', 20, 12.6, 1.6], ['talk', 3.4, 4.8, 0.8], ['talk', 4.4, 5.8, -2.3], ['hoe', -14, 62, 0.4], ['hoe', -28, 71.6, 2], ['hoe', 15, 71.6, 1], ['hoe', 30, 58, 0], ['fish', 24.6, 43.2, 0.3], ['chop', -47, 12, 2], ['chop', -49, -7, 0.6], ['talk', 50, -14, 1], ['talk', 51, -12.6, 2.6], ['talk', 1.6, -7.2, 3], ['hammer', -29, 10.6, 1]],
     rome: [['hammer', -20.2, 12.8, 2.2], ['talk', 18.6, -0.2, 3.1], ['talk', 23, -0.1, 3.1], ['talk', 27.4, -0.2, 3], ['talk', 24.6, 0.6, -2.4], ['sit', 21.4, 15.2, 3.1], ['sit', 25.2, 15.2, 3.1], ['talk', 6, 5.6, 0.8], ['talk', 7, 6.6, -2.3], ['talk', -7, -3.6, 0.6], ['talk', -6.4, -2.2, 3.4], ['hoe', -14, 71.8, 0.4], ['hoe', -28, 71.6, 2], ['hoe', 15, 71.6, 1], ['hoe', 30, 71.6, 0], ['fish', 14.8, 37, 0.3], ['talk', 25.6, 35.6, 1.2], ['chop', -47, 12, 2], ['talk', 46, -9, 1], ['talk', 47, -7.8, 2.6], ['talk', 1.6, -7, 3], ['talk', -1.8, -6.8, 3.2], ['chop', -28, 10.5, 1]],
+    egypt: [['hammer', -21.4, 12.2, 2.2], ['hammer', -18.6, 12.6, -1], ['talk', 18.6, -0.4, 0.4], ['talk', 21, 1, -2.8], ['talk', 25, -0.4, -0.5], ['talk', 6, 5.6, 0.8], ['talk', 7, 6.6, -2.3], ['talk', -7, -3.6, 0.6], ['talk', -6.4, -2.2, 3.4], ['sit', 19.2, 16.8, 3.1], ['sit', 25, 16.8, 3.1], ['hoe', -14, 71.8, 0.4], ['hoe', -28, 71.6, 2], ['hoe', 15, 71.6, 1], ['hoe', 30, 71.6, 0], ['fish', 14.8, 37, 0.3], ['talk', 25.6, 35.6, 1.2], ['talk', 46, -9, 1], ['talk', 47, -7.8, 2.6], ['talk', 1.6, -3, 3], ['talk', -1.8, -2.8, 3.2], ['chop', -28, 10.5, 1]],
   };
   function populate(st) {
     state = st; r = rng(st.charCodeAt(0)); people = []; const K = LOOK[st], pk = a => a[Math.floor(r() * a.length)];
     const mk = o => people.push({ x: 0, z: 0, ry: 0, ph: r() * 6, h: 0.93 + r() * 0.15, sp: 1.5 + r() * 0.7, lat: (r() - 0.5) * 1.9, born: 0, ...o });
     for (const [kind, x, z, ry] of WORK[st]) mk({ kind, x, z, ry });
-    const sold = st === 'pre' ? 4 : st === 'gaul' ? 10 : 18; for (let i = 0; i < sold; i++) { const w = st === 'rome' ? 3 : 2; mk({ kind: 'march', row: Math.floor(i / w), lat: (i % w - (w - 1) / 2) * 0.95, sold: 1, h: 1, ph: 0 }); }
+    const sold = st === 'pre' ? 4 : st === 'gaul' ? 10 : st === 'egypt' ? 12 : 18; for (let i = 0; i < sold; i++) { const w = st === 'rome' ? 3 : 2; mk({ kind: 'march', row: Math.floor(i / w), lat: (i % w - (w - 1) / 2) * 0.95, sold: 1, h: 1, ph: 0 }); }
     const names = Object.keys(N).filter(n => base.has(n) && adj[n] && !(st === 'pre' && !['CW', 'CE', 'CN', 'CS', 'S', 'K', 'A', 'B', 'Q'].includes(n)));
     while (people.length < COUNT[st]) { const a = pk(names), opts = adj[a].filter(n => names.includes(n)); if (!opts.length) continue; mk({ kind: 'walk', a, b: pk(opts), t: r(), names, carry: r() < 0.3 }); }
     for (const h of homes) { if (people.length >= MAX) break; if (adj[h]?.length) for (let i = 0; i < 2 && people.length < MAX; i++) mk({ kind: 'walk', a: h, b: pk(adj[h]), t: r() * 0.6, names: null, carry: r() < 0.3 }); }
     people.forEach((p, i) => {
       const f = r() < 0.45 && !p.sold, set = (n, j, col) => I[n].setColorAt(j, c.set(col)), sk = pk(K.skin), tu = p.sold && st === 'rome' ? '#b8262a' : pk(K.tunic), le = f && st !== 'pre' ? tu : pk(K.leg), ha = pk(K.hair);
       for (const s of [0, 1]) { set('leg', i * 2 + s, le); set('arm', i * 2 + s, K.sleeve || p.sold ? tu : f ? tu : sk); set('hand', i * 2 + s, sk); }
-      set('body', i, tu); set('head', i, sk); set('hair', i, ha); set('beard', i, ha); set('cape', i, st === 'pre' ? '#8a5a38' : st === 'rome' ? (p.sold ? '#b8262a' : '#f4ead2') : pk(['#2f6f4a', '#7a3a2a', '#c79a3a', '#34597a'])); set('basket', i, pk(['#c8402f', '#e0a83a', '#7f9f3a', '#e9dcc0'])); set('ovalShield', i, pk(['#2f6f9f', '#b43a2a', '#3f7a3a', '#d08a2a']));
-      p.f = f; p.show = { beard: !f && (st === 'gaul' ? 1 : st === 'pre' ? r() < 0.8 : r() < 0.15), cape: p.sold ? st !== 'pre' : r() < (st === 'pre' ? 0.7 : 0.35), helmR: p.sold && st === 'rome', helmG: p.sold && st === 'gaul', armor: p.sold && st === 'rome', scutum: p.sold && st === 'rome', ovalShield: p.sold && st === 'gaul', spear: p.sold || p.kind === 'fish', basket: p.carry, tool: ['chop', 'hoe', 'hammer'].includes(p.kind) };
+      const nu = st === 'egypt' && !f; set('pagne', i, '#fbf4e2'); set('nemes', i, '#ffffff'); if (nu) for (const s of [0, 1]) set('arm', i * 2 + s, sk); set('body', i, nu ? sk : tu); set('head', i, sk); set('hair', i, ha); set('beard', i, ha); set('cape', i, st === 'pre' ? '#8a5a38' : st === 'rome' ? (p.sold ? '#b8262a' : '#f4ead2') : pk(['#2f6f4a', '#7a3a2a', '#c79a3a', '#34597a'])); set('basket', i, pk(['#c8402f', '#e0a83a', '#7f9f3a', '#e9dcc0'])); set('ovalShield', i, pk(['#2f6f9f', '#b43a2a', '#3f7a3a', '#d08a2a']));
+      p.f = f; p.show = { beard: !f && (st === 'gaul' ? 1 : st === 'pre' ? r() < 0.8 : r() < 0.15), cape: st === 'egypt' ? false : p.sold ? st !== 'pre' : r() < (st === 'pre' ? 0.7 : 0.35), helmR: p.sold && st === 'rome', helmG: p.sold && st === 'gaul', pagne: nu, nemes: st === 'egypt' && (p.sold || (!f && r() < 0.15)), armor: p.sold && st === 'rome', scutum: p.sold && st === 'rome', ovalShield: p.sold && (st === 'gaul' || st === 'egypt'), spear: p.sold || p.kind === 'fish', basket: p.carry, tool: ['chop', 'hoe', 'hammer'].includes(p.kind) };
     });
     for (const n in I) if (I[n].instanceColor) I[n].instanceColor.needsUpdate = true;
   }
@@ -89,7 +93,7 @@ export function buildPeople(scene, mat, surface) {
       setP('leg', i * 2, -0.12, 0, 0, la); setP('leg', i * 2 + 1, 0.12, 0, 0, lb); setP('body', i, 0, 0, 0); setP('head', i, 0, 0, 0); setP('hair', i, 0, 0, 0);
       for (const a of ['arm', 'hand']) { setP(a, i * 2, -0.31, 0.62, 0, ab, -0.1); setP(a, i * 2 + 1, 0.31, 0.62, 0, aa, 0.1); }
       const sh = p.show, opt = (n, ...a) => { if (sh[n]) setP(n, i, ...a); else I[n].setMatrixAt(i, zero); };
-      opt('beard', 0, 0, 0); opt('cape', 0, 0, 0, move ? 0.12 + Math.sin(w * 2) * 0.05 : 0); opt('basket', 0, 0, 0); opt('helmR', 0, 0, 0); opt('helmG', 0, 0, 0); opt('armor', 0, 0, 0);
+      opt('beard', 0, 0, 0); opt('cape', 0, 0, 0, move ? 0.12 + Math.sin(w * 2) * 0.05 : 0); opt('basket', 0, 0, 0); opt('helmR', 0, 0, 0); opt('helmG', 0, 0, 0); opt('armor', 0, 0, 0); opt('pagne', 0, 0, 0); opt('nemes', 0, 0, 0);
       opt('scutum', -0.36, 0.62, 0.28); opt('ovalShield', -0.36, 0.68, 0.24); opt('spear', 0.4, 0.42, 0.28, p.kind === 'fish' ? 1.1 : 0.06); opt('tool', 0.2, 0.62, 0, aa + 1.35 - 0.2);
     }
     for (const n in I) I[n].instanceMatrix.needsUpdate = true;
@@ -113,11 +117,13 @@ export function buildAnimals(scene, mat, groundY) {
     boar: beast({ seed: 4, L: 1.5, H: 0.8, W: 0.7, leg: 0.36, c: '#8a5a3c', c2: '#6b4227', lr: 0.09, extra: k => { k.ball(0, 0.75, 0.75, 0.34, '#7d5035', { sz: 1.2 }).cyl(0, 0.68, 1.02, 0.12, 0.15, 0.25, '#c98d7a', { rx: 1.57 }); for (const s of [-1, 1]) k.cone(s * 0.19, 1, 0.7, 0.1, 0.2, '#6b4227', { seg: 4 }); } }),
     ox: beast({ seed: 5, L: 2.3, H: 1.15, W: 1, leg: 0.72, c: '#c08a55', lr: 0.13, extra: k => { k.ball(0, 1.65, 1.15, 0.36, '#c08a55', { sz: 1.35 }).ball(0, 1.52, 1.58, 0.22, '#ecd9bf'); for (const s of [-1, 1]) k.arc([[s * 0.2, 1.85, 1.05], [s * 0.6, 1.95, 1.1], [s * 0.72, 2.3, 1.2]], 0.075, 0.025, '#f2ead8', { n: 4 }); } }),
   };
+  D.hippo = beast({ seed: 6, L: 3.2, H: 1.5, W: 1.6, leg: 0.4, c: '#8a7480', c2: '#7a6570', lr: 0.24, extra: k => { k.ball(0, 1.35, 1.7, 0.62, '#8a7480', { sz: 1.1 }).ball(0, 1.15, 2.4, 0.55, '#a08893', { sz: 1.05, sy: 0.85 }); for (const s of [-1, 1]) k.ball(s * 0.32, 1.95, 1.5, 0.15, '#7a6570', { det: 0 }).ball(s * 0.34, 1.8, 1.95, 0.09, '#1c120a', { det: 0 }).ball(s * 0.22, 1.5, 2.8, 0.09, '#5a4650', { det: 0 }); } });
   const kc = new Kit(12); cart(kc, '#e0b04a'); const cartM = new T.Mesh(kc.build(0), mat); cartM.castShadow = true; scene.add(cartM);
   const M = {}; for (const n in D) { M[n] = ['b', 'l1', 'l2'].map(p => { const m = new T.InstancedMesh(D[n][p], mat, 60); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); }
   const HERD = {
     pre: { mammoth: [[43, 21, 7], [43, 21, 7.5], [-22, 64, 9], [-32, 72, 7], [-14, 74, 8]], deer: [[24, 64, 8], [30, 70, 6], [22, 72, 7], [-54, 4, 6], [54, 6, 6]] },
     gaul: { sheep: [[56, 10, 6], [60, 14, 5], [53, 14, 6], [58, 6, 5], [62, 9, 4], [-54, 14, 5], [-57, 11, 4]], boar: [[-31, 13, 1.5], [-33, 11, 1.2], [6, 66, 3], [4.5, 70, 2.5], [-29, -9.5, 0.8]] },
+    egypt: { sheep: [[-54, 14, 5], [-57, 11, 4], [-52, 9, 4], [8, 82, 4], [-8, 84, 4]], ox: [[-52, 22, 4], [12, 58, 2]], hippo: [[-26, riverZ(-26), 4], [-30, riverZ(-30), 3], [46, riverZ(46), 4], [-120, riverZ(-120), 5], [140, riverZ(140), 5]] },
     rome: { sheep: [[56, 10, 6], [60, 14, 5], [53, 14, 6], [58, 6, 5], [62, 9, 4], [-54, 14, 5], [-57, 11, 4], [50, 9, 5]], boar: [[4.5, 74, 2.5]], ox: [[-52, 20, 4]] },
   };
   const wild = []; { const rr = rng(77); for (let i = 0; i < 400 && wild.length < 48; i++) { const x = (rr() - 0.5) * 2800, z = (rr() - 0.5) * 2600; if (Math.hypot(x, z) < 190) continue; if ([[0, 0], [16, 0], [-16, 0], [0, 12], [0, -12]].some(o => { const h = height(x + o[0], z + o[1]); return h < 2 || h > 34; })) continue; for (let j = 0; j < 4; j++) wild.push([x + (rr() - 0.5) * 9, z + (rr() - 0.5) * 9, 4 + rr() * 6]); } }
@@ -126,12 +132,13 @@ export function buildAnimals(scene, mat, groundY) {
   let herd = [], st = 'pre'; const root = new T.Matrix4(), loc = new T.Matrix4(), tmp = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   const draw = (n, i, x, y, z, ry, w, s) => { const g = D[n]; root.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), new T.Vector3(s, s, s)); M[n][0].setMatrixAt(i, root); for (const [j, a] of [[1, w], [2, -w]]) { loc.compose(v.set(0, g.leg, 0), q.setFromEuler(e.set(a, 0, 0)), one); M[n][j].setMatrixAt(i, tmp.multiplyMatrices(root, loc)); } };
   return {
+    get herd() { return herd; },
     populate(s) { st = s; herd = []; for (const n in D) (HERD[s][n] || []).forEach((h, i) => herd.push({ n, cx: h[0], cz: h[1], R: h[2], ph: i * 2.1 + n.length, i })); wild.forEach((h, i) => { const n = s === 'pre' && i % 8 < 3 ? 'mammoth' : 'deer'; herd.push({ n, cx: h[0], cz: h[1], R: h[2], ph: i * 1.7, i: herd.filter(q => q.n === n).length }); }); if (s !== 'pre') herd.push({ n: 'ox', cart: 1, i: (HERD[s].ox || []).length }); for (const n in D) for (const m of M[n]) m.count = herd.filter(h => h.n === n).length; cartM.visible = s !== 'pre'; },
     update(t, scale = 1) {
       for (const h of herd) {
         if (h.cart) { const T2 = (tot - 8) / 1.5, u = (t / T2) % 2, f = u < 1, s = 4 + (f ? u : 2 - u) * (tot - 8), [x, z] = at(s), [x2, z2] = at(s + (f ? 2 : -2)), [xb, zb] = at(s - (f ? 3.9 : -3.9)), ry = Math.atan2(x2 - x, z2 - z), rc = Math.atan2(x - xb, z - zb); draw('ox', h.i, x, groundY(x, z), z, ry, Math.sin(t * 4) * 0.3, 1.1 * scale); const cy = groundY(xb, zb); cartM.position.set(xb, cy, zb); cartM.rotation.set(-Math.atan2(groundY(x, z) - cy, 3.9), rc, 0, 'YXZ'); cartM.scale.setScalar(1.05 * scale); continue; }
         const sp = h.n === 'mammoth' ? 0.075 : 0.1, a = t * sp + h.ph + Math.sin(t * 0.13 + h.ph) * 0.8, x = h.cx + Math.cos(a) * h.R, z = h.cz + Math.sin(a) * h.R * 0.6, a2 = a + 0.05; const x2 = h.cx + Math.cos(a2) * h.R, z2 = h.cz + Math.sin(a2) * h.R * 0.6;
-        draw(h.n, h.i, x, height(x, z) - 0.03, z, Math.atan2(x2 - x, z2 - z), Math.sin(t * (h.n === 'mammoth' ? 1.6 : 3.4) + h.ph) * 0.32, (h.n === 'mammoth' ? 1.15 : 1.25) * scale);
+        if (h.gone > t) { draw(h.n, h.i, 0, -90, 0, 0, 0, 0.001); continue; } h.x = x; h.z = z; draw(h.n, h.i, x, h.n === 'hippo' ? Math.max(height(x, z), -0.95) : height(x, z) - 0.03, z, Math.atan2(x2 - x, z2 - z), Math.sin(t * (h.n === 'mammoth' ? 1.6 : 3.4) + h.ph) * 0.32, (h.n === 'mammoth' ? 1.15 : 1.25) * scale);
       }
       for (const n in D) for (const m of M[n]) m.instanceMatrix.needsUpdate = true;
     },

@@ -472,3 +472,4 @@ export function stoneGate(k) {
 }
 export function boat(k, kind) { if (kind === 'pre') { k.push(0, -0.15, 0); dugout(k); k.pop(); } else { k.push(0, -0.2, 0, 0, 1.25); dugout(k); k.pop(); if (kind === 'rome') awning2(k); else barrel(k, -1.4, 0, 0.1, 0.8); } }
 function awning2(k) { for (const x of [-0.9, 0.9]) for (const s of [-1, 1]) k.beam([x, 0.4, s * 0.6], [x, 1.9, s * 0.6], 0.04, WOOD); for (let i = 0; i < 6; i++) k.box(-1 + i * 0.4, 1.9, 0, 0.4, 0.06, 1.5, i % 2 ? '#b8322a' : '#f4ead2'); }
+export { barrel, amphora, basket, crate, shield, woodpile, bush, torch, campfire, windowGlow, door, banner, awning };

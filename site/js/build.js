@@ -2,12 +2,16 @@
 import * as T from 'three';
 import { Kit } from './kit.js';
 import * as B from './buildings.js';
+import * as E from './egypt.js';
 import { uni, height, WATER, NOISE, smooth } from './world.js';
 
 const camp = k => { k.push(-3.4, 0, -1); B.hideTent(k, 0.85); k.pop(); k.push(3.4, 0, -1.2); B.hideTent(k, 0.75); k.pop(); k.push(0, 0, 3.4, 0, 0.62); B.bigFire(k); k.pop(); };
 const berries = k => { for (let i = 0; i < 26; i++) { const x = k.rand(-9, 9), z = k.rand(-5, 5), r = k.rand(0.6, 1.1); for (let j = 0; j < 4; j++) k.ball(x + k.rand(-r, r) * 0.6, r * 0.6, z + k.rand(-r, r) * 0.6, r * 0.7, '#6a9a38', { det: 0, jit: 0.14 }); for (let j = 0; j < 7; j++) k.ball(x + k.rand(-r, r) * 0.8, r * k.rand(0.7, 1.25), z + k.rand(-r, r) * 0.8, 0.13, '#b3263c', { det: 0 }); } };
 const lookout = k => { for (let i = 0; i < 5; i++) k.rock(Math.cos(i * 1.25) * 1.6, 0.5, Math.sin(i * 1.25) * 1.6, 1.3, '#b7a88f'); k.rock(0, 1.4, 0, 1.9, '#c4b498'); for (const s of [-1, 1]) k.beam([s * 0.8, 2, 0], [s * 0.5, 5.6, 0], 0.11, '#7a5230'); k.box(0, 5.2, 0, 2.2, 0.16, 1.8, '#94683f').ball(0, 5.9, 0, 0.34, '#efe5cd').emit('halo', 0, 5.6, 0, 1.2); };
 const ringT = k => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; k.arc([[Math.cos(a) * 6.5, 0, Math.sin(a) * 6.5], [Math.cos(a) * 7.4, 2, Math.sin(a) * 7.4], [Math.cos(a) * 6.2, 4.4, Math.sin(a) * 6.2], [Math.cos(a) * 4, 5, Math.sin(a) * 4]], 0.32, 0.09, '#efe5cd'); } B.bigFire(k); };
+const EG = {
+  maison: [(k, v) => E.egHouse(k, v % 3), 'Maison de briques', 'Briques de terre crue, toit en terrasse pour les nuits chaudes.'], chef: [E.palace, 'Palais', 'Colonnes peintes et bassin aux lotus.'], place: [E.obelisk, 'Obélisque', 'Un seul bloc de granit, à la pointe dorée.'], sacre: [E.egTemple, 'Temple', 'Deux pylônes peints, des colosses et une salle à colonnes.'], marche: [E.egMarket, 'Marché', 'Papyrus, lin, dattes et poteries du fleuve.'], atelier: [E.sculptor, 'Atelier du sculpteur', 'Un colosse attend sa peinture.'], grenier: [E.silos, 'Silos à grain', 'Des greniers en dôme, remplis par le haut.'], champ: [(k, v) => E.nileField(k, v % 2), 'Champ irrigué', 'Un canal et une perche à balancier amènent l’eau.'], fete: [E.gardenPool, 'Jardin au bassin', 'Palmiers, lotus et ombre fraîche.'], tour: [k => E.egTower(k), 'Tour de guet', 'Briques crues et créneaux ronds.'], grand: [E.pyramid, 'Pyramide', 'Calcaire blanc et pointe d’or, gardée par deux sphinx.'],
+};
 // id, nom court, habitants, variantes, versions par époque : [dessin, nom, description]
 export const TYPES = [
   ['maison', 'Maison', 4, 6, { pre: [(k, v) => B.hideTent(k, 0.9 + (v % 3) * 0.08), 'Tente de peaux', 'Des perches, des peaux cousues et des pierres pour tenir au vent.'], gaul: [(k, v) => B.gaulHouse(k, 7, 5.3, v % 2), 'Maison gauloise', 'Murs de torchis sur pans de bois, toit de chaume.'], rome: [(k, v) => B.romanHouse(k, v % 3), 'Maison romaine', 'Murs enduits, soubassement rouge et tuiles canal.'] }],
@@ -21,7 +25,10 @@ export const TYPES = [
   ['fete', 'Lieu de fête', 2, 1, { pre: [camp, 'Camp de chasse', 'Deux tentes autour d’un feu.'], gaul: [B.gaulTavern, 'Table du banquet', 'Sanglier à la broche et cervoise.'], rome: [B.thermes, 'Thermes', 'Bassin en plein air et salle chaude.'] }],
   ['tour', 'Tour de guet', 1, 1, { pre: [lookout, 'Poste de guet', 'Pour voir venir les troupeaux.'], gaul: [B.woodTower, 'Tour de bois', 'Un guetteur surveille la plaine.'], rome: [k => B.stoneTower(k), 'Tour de pierre', 'Épaisse, haute et crénelée.'] }],
   ['grand', 'Merveille', 0, 1, { pre: [ringT, 'Cercle de défenses', 'Le clan entier s’y rassemble.'], gaul: [B.nemeton, 'Bois sacré', 'Un chêne géant et un cercle de pierres.'], rome: [B.amphitheatre, 'Amphithéâtre', 'Deux étages d’arches et des gradins pleins.'] }],
-].map(([id, label, home, vars, st]) => ({ id, label, home, vars, st }));
+  ['bois', 'Bûcherons', 0, 1, { pre: [E.lumber.pre, 'Aire de coupe', 'Haches de pierre et troncs débités.'], gaul: [E.lumber.gaul, 'Camp de bûcherons', 'Les troncs s’empilent sous l’abri de chaume.'], rome: [E.lumber.rome, 'Scierie', 'Troncs et planches pour les chantiers.'], egypt: [E.lumber.egypt, 'Chantier de bois', 'Le bois est rare : chaque tronc compte.'] }],
+  ['pierre', 'Carrière', 0, 1, { pre: [E.quarry.pre, 'Ramassage de pierres', 'Galets, silex et blocs roulés.'], gaul: [E.quarry.gaul, 'Carrière', 'Un treuil de bois pour lever les blocs.'], rome: [E.quarry.rome, 'Carrière', 'Des blocs taillés pour les temples.'], egypt: [E.quarry.egypt, 'Carrière de calcaire', 'Les blocs glissent sur des traîneaux.'] }],
+].map(([id, label, home, vars, st]) => ({ id, label, home, vars, st: { ...st, ...(EG[id] ? { egypt: EG[id] } : {}) } }));
+{ const o = ['maison', 'bois', 'champ', 'pierre', 'grenier']; TYPES.sort((a, b) => (o.indexOf(a.id) + 99) % 99 - (o.indexOf(b.id) + 99) % 99 || 0); }
 export const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
 const geos = {};
 export function model(id, s, v = 0) {
@@ -29,7 +36,7 @@ export function model(id, s, v = 0) {
   const kit = new Kit(q * 37 + id.length * 11 + s.charCodeAt(0)); t.st[s][0](kit, q); const g = kit.build(); return (geos[k] = { g, em: kit.em, bb: g.boundingBox });
 }
 // emprise au sol [demi-largeur, demi-profondeur, décalage x, décalage z], toutes époques confondues
-export function footprint(id, v = 0) { const t = TYPE[id], q = v % t.vars; if (!(t.fp ||= {})[q]) { let a = 0, b = 0, c = 0, d = 0; for (const s of ['pre', 'gaul', 'rome']) { const o = model(id, s, v).bb; a = Math.min(a, o.min.x); b = Math.max(b, o.max.x); c = Math.min(c, o.min.z); d = Math.max(d, o.max.z); } t.fp[q] = [(b - a) / 2 + 0.2, (d - c) / 2 + 0.2, (a + b) / 2, (c + d) / 2]; } return t.fp[q]; }
+export function footprint(id, v = 0) { const t = TYPE[id], q = v % t.vars; if (!(t.fp ||= {})[q]) { let a = 0, b = 0, c = 0, d = 0; for (const s of ['pre', 'gaul', 'rome', 'egypt']) { const o = model(id, s, v).bb; a = Math.min(a, o.min.x); b = Math.max(b, o.max.x); c = Math.min(c, o.min.z); d = Math.max(d, o.max.z); } t.fp[q] = [(b - a) / 2 + 0.2, (d - c) / 2 + 0.2, (a + b) / 2, (c + d) / 2]; } return t.fp[q]; }
 
 /* ---------- rectangles orientés ---------- */
 const axes = r => [[Math.cos(r.a), -Math.sin(r.a)], [Math.sin(r.a), Math.cos(r.a)]];
@@ -37,6 +44,7 @@ export function hit(a, b) { const dx = b.x - a.x, dz = b.z - a.z; if (Math.hypot
 export const segRect = (a, b, w) => ({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, d: w / 2, a: -Math.atan2(b[1] - a[1], b[0] - a[0]) });
 
 /* ---------- routes ---------- */
+export const stoneBridge = s => s === 'rome' || s === 'egypt';
 export const roadKind = { value: 0 };
 export function roadMaterial() {
   const m = new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, depthWrite: false });

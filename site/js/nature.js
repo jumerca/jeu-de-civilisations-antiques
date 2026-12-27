@@ -1,7 +1,8 @@
 // Arbres, rochers, herbes : tout est instancié.
 import * as T from 'three';
 import { Kit, rng } from './kit.js';
-import { height, noise, riverZ, smooth, forest, EDGES } from './world.js';
+import { palm, farPalm } from './egypt.js';
+import { height, noise, riverZ, smooth, forest, humid, EDGES } from './world.js';
 
 function treeGeos() {
   const G = {}, tone = (k, y0, y1) => { for (let i = 0; i < k.C.length; i += 3) { const t = Math.min(1, Math.max(0, (k.P[i + 1] - y0) / (y1 - y0))), f = 0.62 + t * 0.55; k.C[i] *= f; k.C[i + 1] *= f; k.C[i + 2] *= f * (1 - t * 0.12); } };
@@ -13,6 +14,7 @@ function treeGeos() {
   k.cyl(0, -0.4, 0, 0.1, 0.17, 4, '#ece6d8', { seg: 6 }); for (const y of [0.8, 1.5, 2.3]) k.cyl(0, y, 0, 0.15, 0.16, 0.12, '#4b443c', { seg: 6 }); for (const [x, y, z, r] of [[0, 5.2, 0, 1.05], [0.4, 4.2, 0.3, 1], [-0.45, 3.9, -0.2, 0.95], [0.1, 3.3, -0.5, 0.75]]) k.rock(x, y, z, r, '#a9c94a', { soft: 1, jit: 0.05, sy: 1.15 }); tone(k, 2.4, 6.2); G.birch = k.build(0);
   k = new Kit(6); k.cyl(0, -0.4, 0, 0.2, 0.3, 2, '#6b4a2e', { seg: 4 }); k.ball(0, 3.4, 0, 1.9, '#6ba03c', { det: 0, sy: 0.95 }).ball(0.9, 2.8, 0.4, 1.3, '#6ba03c', { det: 0 }); tone(k, 1.4, 5.2); G.farOak = k.build(0);
   k = new Kit(7); for (let i = 0; i < 3; i++) k.cone(0, 0.7 + i * 1.6, 0, 1.7 - i * 0.42, 2.6, '#3f7f42', { seg: 6 }); tone(k, 0.4, 6); G.farFir = k.build(0);
+  k = new Kit(13); palm(k, 0, 0, 6.4); tone(k, 3, 7.4); G.palm = k.build(0); k = new Kit(14); farPalm(k); tone(k, 3, 7); G.farPalm = k.build(0);
   k = new Kit(8); k.rock(0, 0.2, 0, 1, '#aca497', { jit: 0.02 }); G.rock = k.build(0);
   k = new Kit(9); for (let i = 0; i < 6; i++) { const a = i * 1.05, l = k.rand(0.4, 0.8); k.tri([Math.cos(a) * 0.08 - 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.08 + 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.35, l, Math.sin(a) * 0.35], '#9ccb4e'); } tone(k, -0.2, 0.7); G.tuft = k.build(0);
   k = new Kit(10); for (let i = 0; i < 8; i++) { const a = i * 0.8, x = Math.cos(a) * 0.3, z = Math.sin(a) * 0.3, h = k.rand(1.1, 1.9); k.beam([x, -0.4, z], [x * 1.5, h, z * 1.5], 0.035, '#7d9a3c', { seg: 3 }); if (i % 2) k.beam([x * 1.4, h * 0.85, z * 1.4], [x * 1.55, h * 1.12, z * 1.55], 0.08, '#7a4f2a', { seg: 5 }); } G.reed = k.build(0);
@@ -41,42 +43,46 @@ export function buildNature(scene, mat, light) {
     if (items.some(t => Math.abs(t.x - x) < 2.6 && Math.abs(t.z - z) < 2.6)) continue;
     const fir = noise(x * 0.03 + 50, z * 0.03) + (z < -40 ? 0.15 : 0) > 0.56, kind = fir ? 'fir' : r() < 0.2 ? 'birch' : 'oak'; add(kind, x, z, 0.85 + r() * 0.55, mask, r() < 0.06 && !fir ? '#ffd27a' : PALE[Math.floor(r() * 5)]);
   }
+  { const rp = rng(23); for (const t of items.slice()) if (Math.abs(t.z - riverZ(t.x)) < 34 ? rp() < 0.55 : rp() < 0.1) { const { x, z } = t; if (inTown(x, z, 5) || road(x, z, 4.5) || field(x, z) || Math.hypot(x - 58, z + 20) < 21 || (Math.abs(x) < 14 && z > 54 && z < 80)) continue; add('palm', x, z, 0.8 + rp() * 0.5, 8, PALE[Math.floor(rp() * 3)]); } }
   const free = (x, z) => !inTown(x, z, 1) && !road(x, z, 3) && !field(x, z) && !bridge(x, z);
-  for (let i = 0; i < (light ? 3400 : 5200); i++) { const x = (r() - 0.5) * 170, z = -62 + r() * 160, d = Math.abs(z - riverZ(x)); if (d < 9.5) continue; const f = free(x, z); if (!f && (road(x, z, 2.6) || Math.hypot(x, z - 2) < 15)) continue; add(r() < 0.14 ? 'flower' : 'tuft', x, z, 0.7 + r() * 0.9, f ? 7 : inTown(x, z, 0) ? (r() < 0.35 ? 3 : 1) : 1, ['#ffffff', '#fff1a8', '#f7b8d0', '#c5b3f5'][Math.floor(r() * 4)]); if (items.at(-1).kind === 'tuft') items.at(-1).col = PALE[Math.floor(r() * 5)]; }
-  for (let i = 0; i < 520; i++) { const x = (r() - 0.5) * 200, s = r() < 0.5 ? 1 : -1, z = riverZ(x) + s * (6.6 + r() * 2.6), h = height(x, z); if (Math.abs(x) < 6 || (s < 0 && x > 10 && x < 34) || h > 1 || h < -0.7) continue; add(r() < 0.72 ? 'reed' : 'rock', x, z, 0.5 + r() * 0.6, 7, '#ffffff'); }
-  for (let i = 0; i < 130; i++) { const a = r() * 6.283, R = 42 + r() * 90, x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(z - riverZ(x)) < 11 || !free(x, z)) continue; add('rock', x, z, 0.4 + r() * 1.3, 7, '#ffffff'); }
+  for (let i = 0; i < (light ? 3400 : 5200); i++) { const x = (r() - 0.5) * 170, z = -62 + r() * 160, d = Math.abs(z - riverZ(x)); if (d < 9.5) continue; const f = free(x, z); if (!f && (road(x, z, 2.6) || Math.hypot(x, z - 2) < 15)) continue; add(r() < 0.14 ? 'flower' : 'tuft', x, z, 0.7 + r() * 0.9, f ? 7 : inTown(x, z, 0) ? (r() < 0.35 ? 3 : 1) : 1, ['#ffffff', '#fff1a8', '#f7b8d0', '#c5b3f5'][Math.floor(r() * 4)]); if (items.at(-1).kind === 'tuft') items.at(-1).col = PALE[Math.floor(r() * 5)]; if (f && d < 24) items.at(-1).mask |= 8; }
+  for (let i = 0; i < 520; i++) { const x = (r() - 0.5) * 200, s = r() < 0.5 ? 1 : -1, z = riverZ(x) + s * (6.6 + r() * 2.6), h = height(x, z); if (Math.abs(x) < 6 || (s < 0 && x > 10 && x < 34) || h > 1 || h < -0.7) continue; add(r() < 0.72 ? 'reed' : 'rock', x, z, 0.5 + r() * 0.6, 15, '#ffffff'); }
+  for (let i = 0; i < 130; i++) { const a = r() * 6.283, R = 42 + r() * 90, x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(z - riverZ(x)) < 11 || !free(x, z)) continue; add('rock', x, z, 0.4 + r() * 1.3, 15, '#ffffff'); }
   const groups = {}; for (const t of items) (groups[t.kind] ||= []).push(t);
   const o = new T.Object3D(), c = new T.Color(), list = [];
   for (const [kind, arr] of Object.entries(groups)) {
-    const im = new T.InstancedMesh(G[kind], mat, arr.length); im.castShadow = ['oak', 'fir', 'birch', 'rock'].includes(kind); im.receiveShadow = !kind.startsWith('far'); im.frustumCulled = false;
+    const im = new T.InstancedMesh(G[kind], mat, arr.length); im.castShadow = ['oak', 'fir', 'birch', 'rock', 'palm'].includes(kind); im.receiveShadow = !kind.startsWith('far'); im.frustumCulled = false;
     arr.forEach((t, i) => { im.setColorAt(i, c.set(t.col)); t.d = Math.hypot(t.x, t.z - 2); }); scene.add(im); list.push({ im, arr });
   }
   const put = (im, t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.ry; o.scale.setScalar(Math.max(1e-4, t.s * t.c)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); };
   return {
     count: items.length, show(d) { for (const { im } of list) im.visible = d < 900 && (d < 240 || im.castShadow); },
-    set(bit) { for (const { im, arr } of list) { arr.forEach((t, i) => { t.c = t.mask & bit && !cleared.at(t.x, t.z) ? 1 : 0; put(im, t, i); }); im.instanceMatrix.needsUpdate = true; } },
-    wave(from, to, R) { for (const { im, arr } of list) { let ch = false; arr.forEach((t, i) => { if (cleared.at(t.x, t.z)) return; const a = t.mask & from ? 1 : 0, b = t.mask & to ? 1 : 0; if (a === b) return; const k = smooth(t.d - 2, t.d + 10, R), v = a + (b - a) * k; if (v !== t.c) { t.c = v; put(im, t, i); ch = true; } }); if (ch) im.instanceMatrix.needsUpdate = true; } },
+    set(bit) { for (const { im, arr } of list) { arr.forEach((t, i) => { t.c = t.mask & bit && !t.cut && !cleared.at(t.x, t.z) ? 1 : 0; put(im, t, i); }); im.instanceMatrix.needsUpdate = true; } },
+    // arbres et rochers encore debout près d'un point
+    near(x, z, r, f) { for (const { im, arr } of list) if (im.castShadow) arr.forEach((t, i) => { if (t.c > 0.5 && Math.hypot(t.x - x, t.z - z) < r) f(t.kind === 'rock' ? 'pierre' : 'bois', t.x, t.y, t.z, t.s, () => { t.cut = 1; t.c = 0; put(im, t, i); im.instanceMatrix.needsUpdate = true; }); }); },
+    wave(from, to, R) { for (const { im, arr } of list) { let ch = false; arr.forEach((t, i) => { if (t.cut || cleared.at(t.x, t.z)) return; const a = t.mask & from ? 1 : 0, b = t.mask & to ? 1 : 0; if (a === b) return; const k = smooth(t.d - 2, t.d + 10, R), v = a + (b - a) * k; if (v !== t.c) { t.c = v; put(im, t, i); ch = true; } }); if (ch) im.instanceMatrix.needsUpdate = true; } },
   };
 }
 
 /* ---------- forêts du grand monde, semées par cellules autour de la caméra ---------- */
-const CS = 64, KINDS = ['oak', 'fir', 'birch', 'rock', 'farOak', 'farFir', 'tuft', 'flower'];
+const CS = 64, KINDS = ['oak', 'fir', 'birch', 'rock', 'farOak', 'farFir', 'tuft', 'flower', 'palm', 'farPalm'];
 export class Wild {
   constructor(scene, mat, light) {
     const G = treeGeos(); this.cells = new Map(); this.light = light; this.cap = light ? { near: 560, far: 5600, bit: 1700 } : { near: 1100, far: 10500, bit: 3600 }; this.im = {}; this.last = null;
-    for (const k of KINDS) { const n = k.startsWith('far') ? this.cap.far : k === 'tuft' || k === 'flower' ? this.cap.bit : this.cap.near, m = new T.InstancedMesh(G[k], mat, n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.frustumCulled = false; m.count = 0; m.castShadow = ['oak', 'fir', 'birch', 'rock'].includes(k); m.receiveShadow = m.castShadow; scene.add(m); this.im[k] = m; }
+    for (const k of KINDS) { const n = k.startsWith('far') ? this.cap.far : k === 'tuft' || k === 'flower' ? this.cap.bit : this.cap.near, m = new T.InstancedMesh(G[k], mat, n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.frustumCulled = false; m.count = 0; m.castShadow = ['oak', 'fir', 'birch', 'rock', 'palm'].includes(k); m.receiveShadow = m.castShadow; scene.add(m); this.im[k] = m; }
   }
   cell(i, j) {
     const k = i * 1e4 + j; let c = this.cells.get(k); if (c) return c; if (this.left-- <= 0) { this.late = true; return null; }
     const r = rng((i * 73856093) ^ (j * 19349663)), t = [], b = [];
     for (let n = 0; n < 92; n++) {
       const x = (i + r()) * CS, z = (j + r()) * CS, u = r(), v = r(), w = r(), a = r() * 6.283; if (Math.hypot(x / 1.1, z) < 107) continue; const f = forest(x, z); if (f < 0.5 && u > 0.03 + smooth(0.42, 0.5, f) * 0.22) continue; if (f < 0.57 && n > 56) continue;
-      const y = height(x, z); if (y < 1.75 || y > 92 - v * 26 || cleared.at(x, z)) continue; const fir = noise(x * 0.006 + 50, z * 0.006) + smooth(18, 60, y) * 0.5 > 0.55; t.push([x, y - 0.12, z, 0.85 + v * 0.7, a, fir ? 1 : w < 0.18 ? 2 : 0, w > 0.955 && !fir ? 5 : Math.floor(w * 5)]);
+      const y = height(x, z); if (y < 1.75 || y > 92 - v * 26 || cleared.at(x, z)) continue; const fir = noise(x * 0.006 + 50, z * 0.006) + smooth(18, 60, y) * 0.5 > 0.55; t.push([x, y - 0.12, z, 0.85 + v * 0.7, a, fir ? 1 : w < 0.18 ? 2 : 0, w > 0.955 && !fir ? 5 : Math.floor(w * 5), v < 0.05 + 0.8 * humid(x, z) ? 1 : 0]);
     }
-    for (let n = 0; n < 95; n++) { const x = (i + r()) * CS, z = (j + r()) * CS, w = r(), s = 0.7 + r(), a = r() * 6.28; if (Math.hypot(x, z) < 88) continue; const y = height(x, z); if (y < 1.7 || y > 80 || cleared.at(x, z)) continue; b.push([x, y, z, w < 0.06 ? s * 0.9 : s, a, w < 0.06 ? 3 : w < 0.25 ? 7 : 6, Math.floor(w * 40) % 4]); }
+    for (let n = 0; n < 95; n++) { const x = (i + r()) * CS, z = (j + r()) * CS, w = r(), s = 0.7 + r(), a = r() * 6.28; if (Math.hypot(x, z) < 88) continue; const y = height(x, z); if (y < 1.7 || y > 80 || cleared.at(x, z)) continue; b.push([x, y, z, w < 0.06 ? s * 0.9 : s, a, w < 0.06 ? 3 : w < 0.25 ? 7 : 6, Math.floor(w * 40) % 4, w < 0.06 || w - 0.06 < humid(x, z) ? 1 : 0]); }
     c = { t, b }; this.cells.set(k, c); return c;
   }
   clear(x, z, r) { for (const k of [...this.cells.keys()]) { const j = ((k % 1e4) + 1.5e4) % 1e4 - 5e3, i = Math.round((k - j) / 1e4); if (x + r > i * CS && x - r < (i + 1) * CS && z + r > j * CS && z - r < (j + 1) * CS) this.cells.delete(k); } this.last = null; }
+  near(x, z, r, f) { for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) { const c = this.cells.get(i * 1e4 + j); if (!c) continue; for (const [L, k] of [[c.t, 'bois'], [c.b, 'pierre']]) for (const o of L) if (!o[8] && (k === 'bois' ? !this.dry || o[7] : o[5] === 3) && Math.hypot(o[0] - x, o[2] - z) < r) f(k, o[0], o[1], o[2], o[3], () => { o[8] = 1; this.last = null; }); } }
   update(tx, tz, dist) {
     const L = this.last; if (L && !this.late && Math.hypot(tx - L[0], tz - L[1]) < 14 + dist * 0.1 && Math.abs(dist / L[2] - 1) < 0.18) return; this.last = [tx, tz, dist]; this.late = false; this.left = L ? 60 : 1e9;
     if (this.cells.size > 2600) { for (const k of this.cells.keys()) { if (this.cells.size < 1500) break; this.cells.delete(k); } }
@@ -85,8 +91,8 @@ export class Wild {
     const ci = Math.floor(tx / CS), cj = Math.floor(tz / CS), K = Math.ceil(R2 / CS), list = []; for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) { const d = Math.hypot((ci + i + 0.5) * CS - tx, (cj + j + 0.5) * CS - tz); if (d < R2) list.push([d, ci + i, cj + j]); } list.sort((a, b) => a[0] - b[0]);
     for (const [d, i, j] of list) {
       const c = this.cell(i, j); if (!c) continue; const near = d < R1, step = d < 250 && dist < 420 ? 1 : d < 480 ? 2 : d < 820 ? 3 : 4, big = [0, 1, 1.2, 1.5, 1.8][step];
-      for (let q = 0; q < c.t.length; q += step) { const o = c.t[q]; if (near) put(KINDS[o[5]], o, o[3], P[o[6]]); else put(o[5] === 1 ? 'farFir' : 'farOak', o, o[3] * big, P[o[6]]); }
-      if (d < 125 && dist < 230) for (const o of c.b) put(KINDS[o[5]], o, o[3], o[5] === 7 ? P[6 + o[6]] : P[o[6]]);
+      for (let q = 0; q < c.t.length; q += step) { const o = c.t[q]; if (o[8]) continue; if (this.dry) { if (!o[7]) continue; const s = o[3] * (near ? 0.95 : big); put(near ? 'palm' : 'farPalm', [o[0], o[1], o[2], 0, o[4]], s, P[o[6] % 3]); continue; } if (near) put(KINDS[o[5]], o, o[3], P[o[6]]); else put(o[5] === 1 ? 'farFir' : 'farOak', o, o[3] * big, P[o[6]]); }
+      if (d < 125 && dist < 230) for (const o of c.b) if (!o[8] && (!this.dry || o[7])) put(KINDS[o[5]], o, o[3], o[5] === 7 ? P[6 + o[6]] : P[o[6]]);
     }
     for (const k of KINDS) { const m = im[k]; m.count = n[k]; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; }
   }
