@@ -10,6 +10,7 @@ import { REALM } from './realms.js';
 import { LAND, NEW } from './lands.js';
 import { parts, LOOK, horse, elephant } from './people.js';
 import { ageOf, civOf, kin, stateOf } from './ages.js';
+import { GIFT } from './gifts.js';
 
 export const KINDS = ['pied', 'tir', 'monte'], BEATS = { pied: 'monte', tir: 'pied', monte: 'tir' };
 const NAMES = {
@@ -23,7 +24,8 @@ const NAMES = {
 export const kindsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : KINDS);
 export const troopName = (s, kind) => (s === 'pre' ? NAMES.pre[0] : NAMES[civOf(s)][ageOf(s)])[KINDS.indexOf(kind)];
 // effectif, points de vie, dégâts par seconde, portée, vitesse
-export function stat(kind, a) {
+export function stat(kind, a, civ) { const s = base(kind, a), g = a && GIFT[civ]?.[kind]; if (g) for (const k in g) s[k] *= g[k]; return s; }
+function base(kind, a) {
   if (kind === 'pied') return { n: 12, hp: 120, d: 5, r: a > 3 ? 17 : 3.4, v: 9, gap: 1.7, cols: 4 };
   if (kind === 'tir') return a > 3 ? { n: 3, hp: 85, d: 4.6, r: 46, v: 8.5, gap: 5.2, cols: 3, gun: 1 } : { n: 10, hp: 85, d: 4.4, r: 31, v: 9, gap: 1.9, cols: 5 };
   return a > 4 ? { n: 3, hp: 115, d: 6, r: 27, v: 14, gap: 6.4, cols: 3, tank: 1 } : { n: 6, hp: 105, d: 6, r: 4.6, v: 15, gap: 3.6, cols: 3, horse: 1 };

@@ -1,14 +1,16 @@
 // Commander : panneau Armée, repères à l'écran, fiches de camps, alertes.
 import * as T from 'three';
 import { height } from './world.js';
-import { ageOf } from './ages.js';
+import { ageOf, stateOf } from './ages.js';
 import { kindsOf, troopName, stat, BEATS, outfit, Crowd } from './troops.js';
-import { MAX, PER, TRAIN } from './war.js';
+import { MAX, PER } from './war.js';
+import { skill } from './gifts.js';
 
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const glyph = k => { const e = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#k-' + k); e.append(u); e.setAttribute('aria-hidden', 'true'); return e; };
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 
+const cap = t => t[0].toUpperCase() + t.slice(1);
 export function front(o) {
   const { war, cam, ctl } = o; let open = false, hire = false, sig = '', camp = null, at = 0; const v = new T.Vector3(), pool = [], layer = $('marques');
   const name = s => troopName(s.foe ? war.state() === 'pre' ? 'pre' : s.foe + (war.age > 1 ? war.age : '') : war.state(), s.kind); war.name = name;
@@ -18,7 +20,7 @@ export function front(o) {
 
   /* portraits tirés des vraies silhouettes */
   const faces = {}; function face(kind) {
-    const key = war.state() + war.civ() + kind; if (faces[key]) return faces[key]; const sc = new T.Scene(), K = new Crowd(sc, o.mat, 6), st = stat(kind, war.age), L = outfit(war.civ(), war.age, kind, ''); K.begin(); const big = st.gun || st.tank || st.horse; for (const [i, x, z] of big ? [[0, 0, 0]] : [[0, 0, 0.6], [1, -1.3, -0.5], [2, 1.3, -0.5]]) K.unit(L, i, x, 0, z, 0.35, st.gun ? 0 : big ? 1 : kind === 'tir' ? 3 : 0, 0.4, 0); K.end();
+    const key = war.state() + war.civ() + kind; if (faces[key]) return faces[key]; const sc = new T.Scene(), K = new Crowd(sc, o.mat, 6), st = stat(kind, war.age, war.civ()), L = outfit(war.civ(), war.age, kind, ''); K.begin(); const big = st.gun || st.tank || st.horse; for (const [i, x, z] of big ? [[0, 0, 0]] : [[0, 0, 0.6], [1, -1.3, -0.5], [2, 1.3, -0.5]]) K.unit(L, i, x, 0, z, 0.35, st.gun ? 0 : big ? 1 : kind === 'tir' ? 3 : 0, 0.4, 0); K.end();
     faces[key] = o.photo(sc, new T.Vector3(0, st.tank ? 1.4 : st.gun ? 1.4 : st.horse ? 2.5 : 1.75, 0), st.tank ? 3 : st.gun ? 2.4 : st.horse ? 2.3 : 1.9); for (const n in K.I) K.I[n].dispose(); return faces[key];
   }
   const copy = c => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d; };
@@ -33,13 +35,13 @@ export function front(o) {
   function fill() {
     const key = [hire, war.state(), war.civ(), war.mine.map(s => s.id), war.queue.map(q => q.kind), war.barracks().length].join('/'); if (key !== sig) {
       sig = key; const box = $('escouades'), room = war.room(); if (hire) {
-        box.replaceChildren(...kindsOf(war.state()).map(k => { const b = el('button', 'recrue'), d = el('div'); b.type = 'button'; b.dataset.kind = k; d.append(el('b', '', troopName(war.state(), k)), el('i', '', kindsOf(war.state()).includes(BEATS[k]) ? `Forts contre ${troopName(war.state(), BEATS[k])}` : 'Au contact'), o.price(k)); b.append(copy(face(k)), d); b.onclick = () => enlist(k); return b; }));
+        box.replaceChildren(...kindsOf(war.state()).map(k => { const b = el('button', 'recrue'), d = el('div'); b.type = 'button'; b.dataset.kind = k; d.append(el('b', '', troopName(war.state(), k)), el('i', '', kindsOf(war.state()).includes(BEATS[k]) ? `Forts contre ${troopName(war.state(), BEATS[k])}` : 'Au contact'), ...(war.age && skill(war.civ(), k) ? [el('i', 'don', cap(skill(war.civ(), k)))] : []), o.price(k)); b.append(copy(face(k)), d); b.onclick = () => enlist(k); return b; }));
       } else {
         const L = war.mine.map(s => { const b = el('button', 'esc'), bar = el('u'); b.type = 'button'; b.dataset.id = s.id; bar.append(el('s')); b.append(copy(face(s.kind)), el('span', '', name(s)), bar); b.onclick = () => { if (war.sel.has(s) && war.sel.size === 1) { o.flyTo(s.x, s.z); } else war.sel = new Set([s]); hint(); fill(); }; return b; });
         for (const q of war.queue) { const b = el('div', 'esc attend'), bar = el('u'); bar.append(el('s')); b.append(copy(face(q.kind)), el('span', '', 'Entraînement'), bar); b.q = q; L.push(b); } if (!L.length) L.push(el('p', 'vide', war.barracks().length ? `Chaque caserne accueille ${PER} escouades. Elles avancent, se battent et se soignent près d’elle.` : 'La caserne se trouve dans Construire. Elle forme vos escouades et soigne les blessés.')); box.replaceChildren(...L);
       }
     }
-    for (const b of $('escouades').children) { if (b.dataset.id) { const s = war.mine.find(s => s.id === +b.dataset.id); if (!s) continue; b.setAttribute('aria-pressed', war.sel.has(s)); const u = b.querySelector('s'), k = s.hp / s.max; u.style.width = `${k * 100}%`; u.className = k < 0.35 ? 'bas2' : ''; } else if (b.q) b.querySelector('s').style.width = `${(1 - b.q.left / TRAIN) * 100}%`; else if (b.dataset.kind) b.disabled = !!o.short(b.dataset.kind) || war.room() < 1; }
+    for (const b of $('escouades').children) { if (b.dataset.id) { const s = war.mine.find(s => s.id === +b.dataset.id); if (!s) continue; b.setAttribute('aria-pressed', war.sel.has(s)); const u = b.querySelector('s'), k = s.hp / s.max; u.style.width = `${k * 100}%`; u.className = k < 0.35 ? 'bas2' : ''; } else if (b.q) b.querySelector('s').style.width = `${Math.max(0, 1 - b.q.left / war.drill) * 100}%`; else if (b.dataset.kind) b.disabled = !!o.short(b.dataset.kind) || war.room() < 1; }
     const none = !war.barracks().length; $('former').textContent = none ? 'Bâtir une caserne' : hire ? 'Retour' : 'Former'; $('former').classList.toggle('fort', none || (!hire && !war.mine.length)); $('toutes').hidden = $('rappel').hidden = hire || !war.mine.length; $('toutes').setAttribute('aria-pressed', war.mine.length > 0 && war.sel.size === war.mine.length); $('rappel').disabled = !war.sel.size;
     if (hire) { const n = war.room(); say(n > 0 ? `Encore ${n} place${n > 1 ? 's' : ''} en caserne` : war.mine.length + war.queue.length >= MAX ? `${MAX} escouades au maximum` : 'Casernes pleines : bâtissez-en une autre'); }
   }
@@ -56,9 +58,10 @@ export function front(o) {
     const c = campAt(x, y); if (c && !c.own) { if (!L.length) return card(c); attack(c); return say(`À l’attaque : ${war.title(c)}`); } const g = o.groundAt(x, y); if (!g) return; if (!L.length) return say(war.mine.length ? 'Choisissez d’abord une escouade' : 'Aucune escouade pour l’instant'); war.send(L, ...g); ping(...g); say('En route');
   }
   function peek(x, y) { const s = squadAt(x, y); if (s && !s.foe) { show([s]); return true; } const c = campAt(x, y); if (c) { card(c); return true; } return false; }
+  const warn = c => { const f = war.civOfCamp(c), L = war.age ? kindsOf(war.state()).filter(k => skill(f, k)).map(k => `${troopName(stateOf(f, war.age), k)} : ${skill(f, k)}`) : []; return L.length ? ` ${L.join('. ')}.` : ''; }; // ce que vaut l'adversaire
   function card(c) {
     if (open) hide(); camp = c; const foes = war.squads.filter(s => s.camp === c), a = war.age; $('nom').textContent = war.title(c); $('demolir').hidden = true; const B = $('attaquer');
-    if (c.own) { $('texte').textContent = 'Cet avant-poste est à vous. Toutes les récoltes +4 %, et vos escouades s’y soignent.'; B.hidden = true; } else { const n = foes.length || war.garrison(c); $('texte').textContent = `${a > 4 ? 'Grandes manœuvres entre voisins. ' : ''}Garnison : ${n} escouade${n > 1 ? 's' : ''}. Conseillé : au moins ${c.lvl + 1}. Butin : ${o.loot(c)}. Une fois pris, toutes les récoltes +4 %.`; B.hidden = false; B.textContent = war.mine.length ? war.mine.length > 1 ? `Attaquer avec ${war.mine.length} escouades` : 'Attaquer' : war.barracks().length ? 'Former une escouade' : 'Bâtir une caserne'; }
+    if (c.own) { $('texte').textContent = 'Cet avant-poste est à vous. Toutes les récoltes +4 %, et vos escouades s’y soignent.'; B.hidden = true; } else { const n = foes.length || war.garrison(c); $('texte').textContent = `${a > 4 ? 'Grandes manœuvres entre voisins. ' : ''}Garnison : ${n} escouade${n > 1 ? 's' : ''}. Conseillé : au moins ${c.lvl + 1}. Butin : ${o.loot(c)}. Une fois pris, toutes les récoltes +4 %.${warn(c)}`; B.hidden = false; B.textContent = war.mine.length ? war.mine.length > 1 ? `Attaquer avec ${war.mine.length} escouades` : 'Attaquer' : war.barracks().length ? 'Former une escouade' : 'Bâtir une caserne'; }
     $('fiche').hidden = false; o.ring(c.x, c.h + 0.3, c.z, 21.5);
   }
   $('attaquer').onclick = () => { const c = camp; o.closeCard(); if (!c || c.own) return; if (war.mine.length) { war.sel = new Set(war.mine); attack(c); show(war.mine); say(`En marche vers : ${war.title(c)}`); } else if (war.barracks().length) { show(); hire = true; fill(); } else o.buildBarracks(); };

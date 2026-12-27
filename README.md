@@ -18,6 +18,7 @@ Puis ouvrir http://localhost:8000. Hors de Claude, la partie s'enregistre seulem
 
 - `main.js` : démarrage, village, interface, sauvegarde
 - `ages.js`, `lands.js` : époques, dates, villes et fiches des peuples
+- `gifts.js` : forces et faiblesses de chaque peuple (règles et textes)
 - `buildings.js`, `later.js` et un fichier par peuple : dessin des bâtiments
 - `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux
 - `eco.js`, `war.js`, `troops.js`, `front.js` : ressources et combats
@@ -30,6 +31,8 @@ Les fichiers `.mjs` jouent des parties dans Chromium avec Playwright (à install
 ```sh
 node s1.mjs 9000 suite    # synchronisation entre deux appareils
 bash reg.sh f2 f3 w1      # plusieurs tests à la fois
+node d1.mjs 9001 1        # équilibre des combats entre peuples, époque 1
+node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 
 `t3.mjs` simule l'ancienne synchronisation et signale donc une erreur ; `s1.mjs` le remplace.
