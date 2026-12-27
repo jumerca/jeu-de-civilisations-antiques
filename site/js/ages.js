@@ -1,0 +1,29 @@
+// La chronologie : trois peuples, six époques. Un état = 'pre', puis 'gaul', 'gaul2'… 'gaul5'.
+export const CIVS = ['gaul', 'rome', 'egypt'], LAST = 5;
+export const civOf = s => (s === 'pre' ? null : s.replace(/\d/, '')), ageOf = s => (s === 'pre' ? 0 : +(s.match(/\d/)?.[0] || 1)), stateOf = (c, a) => (a ? c + (a > 1 ? a : '') : 'pre');
+export const STATES = ['pre', ...CIVS.flatMap(c => [1, 2, 3, 4, 5].map(a => stateOf(c, a)))];
+export const bitOf = s => (s === 'pre' ? 1 : ageOf(s) > 1 ? (civOf(s) === 'egypt' ? 32 : 16) : { gaul: 2, rome: 4, egypt: 8 }[s]);
+const EPOCH = ['Préhistoire', 'Antiquité', 'Moyen Âge', 'Renaissance', 'Ère industrielle', 'Aujourd’hui'], TO = ['à la Préhistoire', 'à l’Antiquité', 'au Moyen Âge', 'à la Renaissance', 'à l’Ère industrielle', 'au monde d’aujourd’hui'];
+export const epoch = (c, a) => (a === 3 && c === 'egypt' ? 'Temps ottomans' : EPOCH[a]), toEpoch = (c, a) => (a === 3 && c === 'egypt' ? 'aux Temps ottomans' : TO[a]);
+export const CIV = {
+  gaul: { name: 'Les Gaulois', color: '#2c7a47', path: 'De Lutèce à Paris', text: 'Chaumières et bois sacré, puis cathédrale gothique, château de la Loire, tour Eiffel et Grande Arche.' },
+  rome: { name: 'Les Romains', color: '#b3202a', path: 'De la Rome antique à l’Italie', text: 'Forum et amphithéâtre, puis tour penchée, dôme de Florence, galerie de verre et forêt verticale.' },
+  egypt: { name: 'Les Égyptiens', color: '#1f6f9c', path: 'De Memphis au Caire', text: 'Pyramide et obélisques, puis citadelle, mosquées ottomanes, gare monumentale et grande bibliothèque.' },
+};
+const WHEN = { // date, titre, habitants du premier village
+  pre: ['vers 18 000 av. J.-C.', 'Le premier campement', 26], gaul: ['vers 80 av. J.-C.', 'Les Gaulois', 78], rome: ['vers 100 apr. J.-C.', 'Les Romains', 92], egypt: ['vers 1250 av. J.-C.', 'Les Égyptiens', 88],
+  gaul2: ['vers 1250', 'Le royaume de France', 240], gaul3: ['vers 1540', 'La France de la Renaissance', 520], gaul4: ['vers 1890', 'La France de la Belle Époque', 1800], gaul5: ['XXIe siècle', 'La France', 6400],
+  rome2: ['vers 1370', 'Les cités italiennes', 260], rome3: ['vers 1500', 'L’Italie de la Renaissance', 560], rome4: ['vers 1880', 'Le royaume d’Italie', 1800], rome5: ['XXIe siècle', 'L’Italie', 6200],
+  egypt2: ['vers 1300', 'L’Égypte des sultans', 280], egypt3: ['vers 1600', 'L’Égypte ottomane', 540], egypt4: ['vers 1890', 'L’Égypte des khédives', 1900], egypt5: ['XXIe siècle', 'L’Égypte', 7000],
+};
+export const info = s => ({ age: epoch(civOf(s), ageOf(s)), date: WHEN[s][0], who: WHEN[s][1], pop: WHEN[s][2] });
+export const GROW = [1, 1, 3, 6, 18, 60]; // habitants comptés par logement
+// villes : nom antique, puis nom d'aujourd'hui dès le Moyen Âge ; la première est la capitale
+const WILD = ['Premier-Feu', 'Les Roseaux', 'La Source', 'Grand-Rocher', 'Les Trois-Chênes', 'La Clairière', 'Bec-du-Lac', 'La Ravine', 'Pierre-Levée', 'Le Gué', 'Haute-Herbe', 'Val-aux-Cerfs', 'Les Galets', 'La Combe'];
+const TOWNS = {
+  gaul: 'Lutèce/Paris,Lugdunum/Lyon,Burdigala/Bordeaux,Tolosa/Toulouse,Condate/Rennes,Rotomagus/Rouen,Nemausus/Nîmes,Cenabum/Orléans,Avaricum/Bourges,Vesontio/Besançon,Durocortorum/Reims,Divodurum/Metz,Arelate/Arles,Narbo/Narbonne,Samarobriva/Amiens,Bibracte/Autun,Gergovie/Clermont,Alésia/Alise,Vienna/Vienne',
+  rome: 'Rome/Rome,Mediolanum/Milan,Neapolis/Naples,Florentia/Florence,Genua/Gênes,Bononia/Bologne,Ostie/Ostie,Capoue/Capoue,Ravenne/Ravenne,Aquilée/Aquilée,Tarente/Tarente,Brindes/Brindisi,Vérone/Vérone,Mantoue/Mantoue,Padoue/Padoue,Pise/Pise,Spolète/Spolète',
+  egypt: 'Memphis/Le Caire,Thèbes/Louxor,Rhakotis/Alexandrie,Éléphantine/Assouan,Bubastis/Zagazig,Crocodilopolis/Fayoum,Héliopolis/Héliopolis,Edfou/Edfou,Dendérah/Dendérah,Abydos/Abydos,Hermopolis/Achmounein,Saïs/Saïs,Tanis/San el-Hagar',
+}; for (const c in TOWNS) TOWNS[c] = TOWNS[c].split(',').map(t => t.split('/'));
+export const townName = (k, s) => (s === 'pre' ? WILD[k] : TOWNS[civOf(s)][k]?.[ageOf(s) > 1 ? 1 : 0]) || `Ville ${k + 1}`;
+export const townKey = n => { const i = WILD.indexOf(n); if (i >= 0) return i; for (const c of CIVS) { const j = TOWNS[c].findIndex(t => t.includes(n)); if (j >= 0) return j; } return -1; };

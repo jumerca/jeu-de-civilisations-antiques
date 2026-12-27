@@ -48,6 +48,7 @@ export function buildNature(scene, mat, light) {
   for (let i = 0; i < (light ? 3400 : 5200); i++) { const x = (r() - 0.5) * 170, z = -62 + r() * 160, d = Math.abs(z - riverZ(x)); if (d < 9.5) continue; const f = free(x, z); if (!f && (road(x, z, 2.6) || Math.hypot(x, z - 2) < 15)) continue; add(r() < 0.14 ? 'flower' : 'tuft', x, z, 0.7 + r() * 0.9, f ? 7 : inTown(x, z, 0) ? (r() < 0.35 ? 3 : 1) : 1, ['#ffffff', '#fff1a8', '#f7b8d0', '#c5b3f5'][Math.floor(r() * 4)]); if (items.at(-1).kind === 'tuft') items.at(-1).col = PALE[Math.floor(r() * 5)]; if (f && d < 24) items.at(-1).mask |= 8; }
   for (let i = 0; i < 520; i++) { const x = (r() - 0.5) * 200, s = r() < 0.5 ? 1 : -1, z = riverZ(x) + s * (6.6 + r() * 2.6), h = height(x, z); if (Math.abs(x) < 6 || (s < 0 && x > 10 && x < 34) || h > 1 || h < -0.7) continue; add(r() < 0.72 ? 'reed' : 'rock', x, z, 0.5 + r() * 0.6, 15, '#ffffff'); }
   for (let i = 0; i < 130; i++) { const a = r() * 6.283, R = 42 + r() * 90, x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(z - riverZ(x)) < 11 || !free(x, z)) continue; add('rock', x, z, 0.4 + r() * 1.3, 15, '#ffffff'); }
+  for (const t of items) if (Math.hypot(t.x + 64, t.z + 24) > 20 || t.kind === 'tuft') t.mask |= (t.mask & 4 ? 16 : 0) | (t.mask & 8 ? 32 : 0); // dès le Moyen Âge, un terrain à l'ouest attend les merveilles
   const groups = {}; for (const t of items) (groups[t.kind] ||= []).push(t);
   const o = new T.Object3D(), c = new T.Color(), list = [];
   for (const [kind, arr] of Object.entries(groups)) {

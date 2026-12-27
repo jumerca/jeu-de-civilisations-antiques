@@ -3,6 +3,8 @@ import * as T from 'three';
 import { Kit } from './kit.js';
 import * as B from './buildings.js';
 import * as E from './egypt.js';
+import { later } from './later.js';
+import { CIVS, ageOf, stateOf } from './ages.js';
 import { uni, height, WATER, NOISE, smooth } from './world.js';
 
 const camp = k => { k.push(-3.4, 0, -1); B.hideTent(k, 0.85); k.pop(); k.push(3.4, 0, -1.2); B.hideTent(k, 0.75); k.pop(); k.push(0, 0, 3.4, 0, 0.62); B.bigFire(k); k.pop(); };
@@ -29,14 +31,18 @@ export const TYPES = [
   ['pierre', 'Carrière', 0, 1, { pre: [E.quarry.pre, 'Ramassage de pierres', 'Galets, silex et blocs roulés.'], gaul: [E.quarry.gaul, 'Carrière', 'Un treuil de bois pour lever les blocs.'], rome: [E.quarry.rome, 'Carrière', 'Des blocs taillés pour les temples.'], egypt: [E.quarry.egypt, 'Carrière de calcaire', 'Les blocs glissent sur des traîneaux.'] }],
 ].map(([id, label, home, vars, st]) => ({ id, label, home, vars, st: { ...st, ...(EG[id] ? { egypt: EG[id] } : {}) } }));
 { const o = ['maison', 'bois', 'champ', 'pierre', 'grenier']; TYPES.sort((a, b) => (o.indexOf(a.id) + 99) % 99 - (o.indexOf(b.id) + 99) % 99 || 0); }
+for (const t of TYPES) for (const c of CIVS) for (let a = 2; a < 6; a++) t.st[stateOf(c, a)] = later(c, a, t.id);
 export const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
+// emprise au sol [demi-largeur, demi-profondeur, décalage x, décalage z], la même à toutes les époques : une ville ne bouge jamais
+const FP = {"maison":[[5.346,4.298,-0.346,0.302],[5.227,4.947,0.323,0.923],[6.257,4.319,1.343,0.281],[5.621,4.303,-0.071,0.298],[4.91,4.953,0.01,0.917],[6.403,4.31,1.431,0.29]],"bois":[[5.242,3.72,0.058,-0.024]],"champ":[[12.401,8.408,-0.901,0.728],[13.242,8.702,-0.968,1.022]],"pierre":[[6.162,4.829,-0.319,-1.265]],"grenier":[[4.775,3.793,0,0.543]],"chef":[[9.052,8.375,-0.014,-0.175]],"place":[[4.62,4.615,-0.01,-0.015]],"sacre":[[8.38,9.965,0.48,0.535]],"marche":[[9.417,6.26,1.378,1.46]],"atelier":[[5.244,3.575,-0.207,-0.025]],"fete":[[8.129,6.394,0.079,0.151]],"tour":[[2.91,3.05,-0.011,-0.033]],"grand":[[14.12,14.044,0,-0.056]]};
+export const footprint = (id, v = 0) => FP[id][v % FP[id].length];
 const geos = {};
 export function model(id, s, v = 0) {
   const t = TYPE[id], q = v % t.vars, k = `${id}/${s}/${q}`; if (geos[k]) return geos[k];
-  const kit = new Kit(q * 37 + id.length * 11 + s.charCodeAt(0)); t.st[s][0](kit, q); const g = kit.build(); return (geos[k] = { g, em: kit.em, bb: g.boundingBox });
+  const kit = new Kit(q * 37 + id.length * 11 + s.charCodeAt(0)); t.st[s][0](kit, q); const g = kit.build();
+  if (ageOf(s) > 1) { const [w, d, x, z] = FP[id][q % FP[id].length], b = g.boundingBox, f = Math.min(1, 2 * w / (b.max.x - b.min.x), 2 * d / (b.max.z - b.min.z)), mv = (lo, hi, c, r) => Math.max(c - r - lo * f, Math.min(c + r - hi * f, 0)), X = mv(b.min.x, b.max.x, x, w), Z = mv(b.min.z, b.max.z, z, d); if (f < 1 || X || Z) { g.scale(f, f, f).translate(X, 0, Z); g.computeBoundingBox(); g.computeBoundingSphere(); for (const e of kit.em) { e.x = e.x * f + X; e.y *= f; e.z = e.z * f + Z; } } }
+  return (geos[k] = { g, em: kit.em, bb: g.boundingBox });
 }
-// emprise au sol [demi-largeur, demi-profondeur, décalage x, décalage z], toutes époques confondues
-export function footprint(id, v = 0) { const t = TYPE[id], q = v % t.vars; if (!(t.fp ||= {})[q]) { let a = 0, b = 0, c = 0, d = 0; for (const s of ['pre', 'gaul', 'rome', 'egypt']) { const o = model(id, s, v).bb; a = Math.min(a, o.min.x); b = Math.max(b, o.max.x); c = Math.min(c, o.min.z); d = Math.max(d, o.max.z); } t.fp[q] = [(b - a) / 2 + 0.2, (d - c) / 2 + 0.2, (a + b) / 2, (c + d) / 2]; } return t.fp[q]; }
 
 /* ---------- rectangles orientés ---------- */
 const axes = r => [[Math.cos(r.a), -Math.sin(r.a)], [Math.sin(r.a), Math.cos(r.a)]];
@@ -44,7 +50,9 @@ export function hit(a, b) { const dx = b.x - a.x, dz = b.z - a.z; if (Math.hypot
 export const segRect = (a, b, w) => ({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, d: w / 2, a: -Math.atan2(b[1] - a[1], b[0] - a[0]) });
 
 /* ---------- routes ---------- */
-export const stoneBridge = s => s === 'rome' || s === 'egypt';
+export const stoneBridge = s => s === 'rome' || s === 'egypt' || ageOf(s) > 1;
+export const kindOf = s => { const a = ageOf(s); return a === 5 ? 3 : a > 2 || s === 'rome' || (a === 2 && s !== 'egypt2') ? 2 : a ? 1 : 0; }; // terre, pavés, asphalte
+export const forget = s => { for (const k in geos) if (k.split('/')[1] === s) { geos[k].g.dispose(); delete geos[k]; } };
 export const roadKind = { value: 0 };
 export function roadMaterial() {
   const m = new T.MeshLambertMaterial({ color: '#ffffff', transparent: true, depthWrite: false });
@@ -56,7 +64,8 @@ export function roadMaterial() {
       vec3 dirt=mix(vec3(.42,.28,.13),vec3(.52,.37,.19),n1)*(.88+.24*n2);dirt*=1.-.22*smoothstep(.22,.05,abs(av-.8))*kd;
       vec2 q=vP.xz*1.25,ip=floor(q),fp=fract(q);float d1=9.,d2=9.;vec2 id;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j)),o=vec2(h21(ip+g),h21(ip+g+31.7))*.62+.19;float d=length(g+o-fp);if(d<d1){d2=d1;d1=d;id=ip+g;}else if(d<d2)d2=d;}
       vec3 st=mix(vec3(.36,.31,.24),vec3(.56,.5,.4),h21(id+7.));float jo=mix(1.,smoothstep(.02,.13,d2-d1),kd);vec3 pav=mix(vec3(.17,.145,.11),st,jo);pav=mix(pav,vec3(.62,.55,.43)*(.85+.3*h21(floor(vec2(vR.x*.8,1.)))),smoothstep(1.92,1.98,av));
-      diffuseColor.rgb=uK>1.5?pav:dirt;float e=uK>1.5?2.32:uK>.5?1.95:1.15;diffuseColor.a=smoothstep(e+.12,e-.35-(uK>1.5?-.2:.5*n1),av)*(uK<.5?.8:1.)*vR2A();`.replace('*vR2A()', ''));
+      vec3 asp=vec3(.105,.112,.125)*(.88+.2*n2);asp=mix(asp,vec3(.85),step(av,.085)*step(fract(vR.x*.17),.5));asp=mix(asp,vec3(.56,.54,.49)*(.92+.12*h21(floor(vec2(vR.x*.7,3.)))),smoothstep(1.72,1.78,av));
+      diffuseColor.rgb=uK>2.5?asp:uK>1.5?pav:dirt;float e=uK>1.5?2.32:uK>.5?1.95:1.15;diffuseColor.a=smoothstep(e+.12,e-.35-(uK>1.5?-.2:.5*n1),av)*(uK<.5?.8:1.)*vR2A();`.replace('*vR2A()', ''));
   };
   return m;
 }

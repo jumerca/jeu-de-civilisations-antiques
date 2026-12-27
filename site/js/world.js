@@ -1,5 +1,6 @@
 // Terrain, rivière, ciel, végétation et sols peints.
 import * as T from 'three';
+import { ageOf, civOf } from './ages.js';
 import { rng } from './kit.js';
 
 export const WATER = 0.35, FLAT = 2;
@@ -209,10 +210,11 @@ export const EDGES = { // rues : utilisées par la peinture et par les habitants
   L: [['W1', 'W0'], ['W0', 'W'], ['W', 'A'], ['A', 'CW'], ['CW', 'CN'], ['CW', 'CS'], ['CN', 'CE'], ['CS', 'CE'], ['CE', 'B'], ['B', 'E'], ['E', 'E0'], ['CS', 'S'], ['S', 'A3'], ['S', 'B3'], ['A3', 'A'], ['B3', 'B'], ['A', 'A1'], ['A1', 'A2'], ['B', 'B1'], ['B1', 'B2'], ['A2', 'N0'], ['N0', 'B2'], ['S', 'K'], ['K', 'Q'], ['Q', 'Q1'], ['Q1', 'F1'], ['Q1', 'F2'], ['E0', 'X1'], ['B3', 'D']],
 };
 const RES = 2048;
-export function paintGround(state) {
+export function paintGround(full) {
+  const age = ageOf(full), folk = civOf(full), state = age > 1 ? 'later' : full;
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = RES; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(RES / TEX.w, RES / TEX.d); x.translate(-TEX.x0, -TEX.z0); x.lineCap = x.lineJoin = 'round'; return x; };
-  const c = mk(), m = mk(), r = rng(state.length * 77 + state.charCodeAt(0));
-  const under = { pre: '#a98d58', gaul: '#b3935d', rome: '#b9a47c', egypt: '#d3ab68' }[state];
+  const c = mk(), m = mk(), r = rng(full.length * 77 + full.charCodeAt(0));
+  const under = { pre: '#a98d58', gaul: '#b3935d', rome: '#b9a47c', egypt: '#d3ab68', later: { gaul: '#b3a689', rome: '#c8ad7e', egypt: '#d6b177' }[folk] }[state];
   c.fillStyle = under; c.fillRect(TEX.x0, TEX.z0, TEX.w, TEX.d);
   const { N, L } = EDGES, wob = (a, b) => [(a[0] + b[0]) / 2 + (r() - 0.5) * 2.4, (a[1] + b[1]) / 2 + (r() - 0.5) * 2.4];
   const road = (a, b, w, col, al = 1, straight = false) => { const q = straight ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : wob(a, b); for (const [x, s, ww] of [[m, `rgba(255,255,255,${al * 0.45})`, w * 1.35], [m, `rgba(255,255,255,${al})`, w], [c, col, w]]) { x.strokeStyle = s; x.lineWidth = ww; x.beginPath(); x.moveTo(...a); x.quadraticCurveTo(...q, ...b); x.stroke(); } return q; };
@@ -232,6 +234,14 @@ export function paintGround(state) {
     for (const [a, b] of L) road(N[a], N[b], 4.2, '#e3c286', 1);
     const slabs = (x, z, w, d, s) => { rect(x, z, w + 0.8, d + 0.8, '#b98f55', 1); for (let i = 0; i < Math.round(w / s); i++) for (let j = 0; j < Math.round(d / s); j++) { c.fillStyle = ['#f3e2ba', '#ead4a2', '#f7ebcd', '#e2c78f'][Math.floor(r() * 4)]; c.fillRect(x - w / 2 + i * s + 0.05, z - d / 2 + j * s + 0.05, s - 0.1, s - 0.1); } };
     slabs(0, 1, 19, 15, 1.5); slabs(0, -9.5, 6, 7, 1.5); slabs(0, 23, 4.5, 11, 1.5); slabs(58, -20, 27, 27, 1.8); for (const [x, z] of [[-24, -17], [22, 11]]) slabs(x, z, 15, 14, 1.4); blob(58, -20, 21, null, 0.7); blob(0, 68, 10, null, 0.8);
+  } else if (state === 'later') {
+    const K = { gaul: ['#cbc3b2', '#bcb3a0', '#d8d0c0', '#aea593'], rome: ['#dcc49a', '#cfae7f', '#e6d3ae', '#c69c70'], egypt: ['#ecd6a4', '#dfc286', '#f3e2ba', '#d2b173'] }[folk], big = (a, b) => ['W1', 'X1', 'F1', 'F2', 'D'].includes(b) || a === 'W1'; specks(9000, K, 0.26);
+    blob(0, 2, 20, K[1], 0.9); for (const [x, z] of [[-24, -14], [24, -12], [-23, 10], [23, 12], [0, 20]]) blob(x, z, 13, null, 0.75); blob(0, 68, 11, null, 0.8); blob(58, -20, 17, null, 0.7); if (age > 3) for (let q = 0; q < 34; q++) { const t = -0.6 + q / 33 * (Math.PI + 1.2); blob(Math.cos(t) * 40, -4 - Math.sin(t) * 33, 6, null, 0.5); }
+    const lane = (A, B, w) => { road(A, B, w, age === 5 ? '#d8d3c8' : K[3], 1, true); if (age === 5) { c.lineCap = 'butt'; c.strokeStyle = '#5a5e65'; c.lineWidth = w * 0.66; c.lineCap = 'round'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); return; } const l = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l, g = age === 2 ? 0.82 : 0.6; for (let s = 0; s < l; s += g) for (let t = -w / 2 + g / 2; t < w / 2; t += g) { const o = age > 2 && Math.round(s / g) % 2 ? g / 2 : 0, j = age === 2 ? 0.25 : 0.06, x = A[0] + ux * s - uz * (t + o) + (r() - 0.5) * j, z = A[1] + uz * s + ux * (t + o) + (r() - 0.5) * j; c.fillStyle = K[Math.floor(r() * 4)]; c.beginPath(); c.arc(x, z, g * 0.46, 0, 7); c.fill(); } };
+    for (const [a, b] of L) lane(N[a], N[b], big(a, b) ? 4.4 : 5.4); lane(N.W1, [-57, -11], 4.4);
+    if (age === 5) { c.strokeStyle = '#f4f2ea'; c.lineWidth = 0.2; c.setLineDash([1.3, 1.5]); for (const [a, b] of L) { c.beginPath(); c.moveTo(...N[a]); c.lineTo(...N[b]); c.stroke(); } c.setLineDash([]); for (const [x, z, h] of [[-10, 2, 0], [10, 2, 0], [0, 15, 1], [0, 24.5, 1]]) for (let q = -3; q <= 3; q++) { c.fillStyle = '#f4f2ea'; h ? c.fillRect(x + q * 0.52 - 0.16, z - 0.9, 0.32, 1.8) : c.fillRect(x - 0.9, z + q * 0.52 - 0.16, 1.8, 0.32); } }
+    const slab = (x, z, w, d, s, ry = 0) => { rect(x, z, w + 0.5, d + 0.5, K[3], 1, ry); c.save(); c.translate(x, z); c.rotate(-ry); for (let i = 0; i < Math.round(w / s); i++) for (let j = 0; j < Math.round(d / s); j++) { c.fillStyle = (i + j) % 2 ? K[0] : K[2]; c.fillRect(-w / 2 + i * s + 0.05, -d / 2 + j * s + 0.05, s - 0.1, s - 0.1); } c.restore(); };
+    slab(0, 1.4, 18, 14, age === 2 ? 1.2 : 2); slab(0, -7.4, 13, 6, 1.6); slab(-64, -24, 27, 27, 1.8, 0.5); if (folk === 'rome') blob(58, -20, 19, '#d6c08e', 0.95); if (folk === 'egypt') slab(58, -20, 26, 26, 1.8);
   } else {
     // dalles irrégulières des voies romaines, grandes dalles du forum
     for (const [a, b] of L) { const out = ['W1', 'X1', 'F1', 'F2'].includes(b) || a === 'W1'; road(N[a], N[b], out ? 3.8 : 5, '#8f8878', 1, true); }
@@ -241,7 +251,7 @@ export function paintGround(state) {
     slab(0, 0.6, 22, 15.2, 1.52, ['#f1e6cf', '#dccfb4', '#d3a184']); slab(0, -17, 15, 20, 1.6, ['#e8dcc2', '#ddd0b4', '#e2d5ba']); slab(23, -5.6, 17, 13, 1.4, ['#e8dcc2', '#ddd0b4', '#d8c7a6']); slab(22.5, 11.4, 15, 14, 1.4, ['#e8dcc2', '#cfe0dc', '#ddd0b4']);
     for (const [x, z, w, d] of [[-24, -17, 18, 17], [-22, 11, 16, 9]]) rect(x, z, w, d, '#cdb98c', 0.7); blob(58, -20, 19, '#d6c08e', 0.95); blob(0, 68, 9, null, 0.5);
   }
-  if (state !== 'pre') for (const s of [-1, 1]) for (const z of [64, 79]) if (z < 101) { rect(s * 25, z, 23, 13.6, state === 'gaul' ? '#a8864f' : state === 'egypt' ? '#7d5a33' : '#a77a4c', 0.95); c.strokeStyle = '#8a6a3c'; c.lineWidth = 0.35; c.globalAlpha = 0.6; for (let q = -6.4; q < 6.6; q += 0.85) { c.beginPath(); c.moveTo(s * 25 - 11.3, z + q); c.lineTo(s * 25 + 11.3, z + q); c.stroke(); } c.globalAlpha = 1; }
+  if (state !== 'pre') for (const s of [-1, 1]) for (const z of [64, 79]) if (z < 101) { rect(s * 25, z, 23, 13.6, folk === 'gaul' ? '#a8864f' : folk === 'egypt' ? '#7d5a33' : '#a77a4c', 0.95); c.strokeStyle = '#8a6a3c'; c.lineWidth = 0.35; c.globalAlpha = 0.6; for (let q = -6.4; q < 6.6; q += 0.85) { c.beginPath(); c.moveTo(s * 25 - 11.3, z + q); c.lineTo(s * 25 + 11.3, z + q); c.stroke(); } c.globalAlpha = 1; }
   const a = c.getImageData(0, 0, RES, RES), b = m.getImageData(0, 0, RES, RES).data, d = a.data; for (let i = 3; i < d.length; i += 4) d[i] = b[i];
   const t = new T.DataTexture(new Uint8Array(d.buffer), RES, RES, T.RGBAFormat); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
