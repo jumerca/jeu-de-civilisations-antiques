@@ -14,10 +14,17 @@ cd site && python3 -m http.server 8000
 
 Puis ouvrir http://localhost:8000. Hors de Claude, la partie s'enregistre seulement dans le navigateur ; la synchronisation entre appareils (`site/js/sync.js`) utilise la base de données des artefacts Claude.
 
+## Version installable
+
+En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte, s'installe comme une application, marche hors ligne et se met à jour seule).
+
+`web/` contient le logo, le service worker et la fabrication. `sh web/deploy.sh "ce qui change"` fabrique `dist/` et l'envoie sur la branche `gh-pages`. `node a1.mjs 9003 appli` et `node a1.mjs 9004 lien` testent l'installation, le hors ligne, les mises à jour et le transfert de partie.
+
 ## Code
 
 - `main.js` : démarrage, village, interface, sauvegarde
 - `ages.js`, `lands.js` : époques, dates, villes et fiches des peuples
+- `carry.js` : transfert d'une partie par un lien
 - `gifts.js` : forces et faiblesses de chaque peuple (règles et textes)
 - `buildings.js`, `later.js` et un fichier par peuple : dessin des bâtiments
 - `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux

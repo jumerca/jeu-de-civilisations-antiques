@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="n" cx=".5" cy=".62" r=".78"><stop offset="0" stop-color="#2f7d63"/><stop offset=".5" stop-color="#17493f"/><stop offset="1" stop-color="#0a2427"/></radialGradient>
+<radialGradient id="h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd879" stop-opacity=".75"/><stop offset=".55" stop-color="#ff9a3c" stop-opacity=".22"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+<linearGradient id="f" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb52e"/><stop offset=".45" stop-color="#ff7a1f"/><stop offset="1" stop-color="#d9331c"/></linearGradient>
+<linearGradient id="g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff6cf"/><stop offset="1" stop-color="#ffc83d"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#n)"/>
+<circle cx="256" cy="272" r="250" fill="url(#h)"/>
+<g transform="translate(256 262) scale(1.1) translate(-256 -268)">
+<path d="M262 62c14 62 96 98 118 178 24 88-32 166-124 166S108 334 128 250c8-34 32-52 42-88 18 14 28 30 32 52 34-42 62-88 60-152z" fill="url(#f)"/>
+<path d="M262 190c8 40 66 66 72 122 6 54-32 94-78 94s-84-38-78-90c4-32 26-44 36-70 10 10 16 20 18 34 18-26 32-54 30-90z" fill="url(#g)"/>
+<g fill="#4a1d10">
+<path d="M150 406v-26h-9l37-40 37 40h-9v26z"/>
+<path d="M208 406v-10h6v-46h-7v-10l49-26 49 26v10h-7v46h6v10z"/>
+<path d="M306 406v-92l22-14 22 14v92z"/>
+</g>
+<g fill="#ffd36a"><path d="M170 406v-20a8 8 0 0 1 16 0v20zM224 352h9v44h-9zM242 352h9v44h-9zM261 352h9v44h-9zM279 352h9v44h-9z"/><path d="M315 324h10v11h-10zM331 324h10v11h-10zM315 344h10v11h-10zM331 344h10v11h-10zM315 364h10v11h-10zM331 364h10v11h-10zM315 384h10v11h-10zM331 384h10v11h-10z"/></g>
+<g stroke-linecap="round" fill="none"><path d="M112 452L396 414" stroke="#54290f" stroke-width="34"/><path d="M116 414L400 452" stroke="#8a4f2a" stroke-width="34"/><path d="M132 408L330 434" stroke="#b06c3c" stroke-width="6" opacity=".7"/></g>
+<g><circle cx="400" cy="452" r="17" fill="#e2b27a"/><circle cx="400" cy="452" r="8" fill="none" stroke="#a96a38" stroke-width="4"/><circle cx="112" cy="452" r="17" fill="#cf9a62"/><circle cx="112" cy="452" r="8" fill="none" stroke="#8f552b" stroke-width="4"/></g>
+</g></svg>
