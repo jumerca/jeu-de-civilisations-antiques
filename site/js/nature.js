@@ -1,0 +1,63 @@
+// Arbres, rochers, herbes : tout est instancié.
+import * as T from 'three';
+import { Kit, rng } from './kit.js';
+import { height, noise, riverZ, smooth, EDGES } from './world.js';
+
+function treeGeos() {
+  const G = {}, tone = (k, y0, y1) => { for (let i = 0; i < k.C.length; i += 3) { const t = Math.min(1, Math.max(0, (k.P[i + 1] - y0) / (y1 - y0))), f = 0.62 + t * 0.55; k.C[i] *= f; k.C[i + 1] *= f; k.C[i + 2] *= f * (1 - t * 0.12); } };
+  let k = new Kit(3); // chêne
+  k.cyl(0, -0.4, 0, 0.22, 0.38, 2.8, '#7a5636', { seg: 6 }); for (const [x, y, z, r] of [[0, 4.5, 0, 1.75], [1.2, 3.6, 0.5, 1.25], [-1.15, 3.7, 0.2, 1.3], [0.1, 3.5, -1.2, 1.2], [-0.1, 3.4, 1.2, 1.15]]) k.rock(x, y, z, r, '#74ab3d', { soft: 1, jit: 0.05, sy: 0.86 }); tone(k, 2, 6); G.oak = k.build(0);
+  k = new Kit(4); // sapin
+  k.cyl(0, -0.4, 0, 0.16, 0.26, 1.6, '#6b4a2e', { seg: 5 }); for (let i = 0; i < 5; i++) k.thatch(0, 0.9 + i * 1.05, 0, 3.5 - i * 0.62, 3.5 - i * 0.62, 1.75, 0, '#3f7f42', { layers: 1, seg: 9, dark: '#28552e', pow: 1 }); tone(k, 0.4, 6.8); G.fir = k.build(0);
+  k = new Kit(5); // bouleau
+  k.cyl(0, -0.4, 0, 0.1, 0.17, 4, '#ece6d8', { seg: 6 }); for (const y of [0.8, 1.5, 2.3]) k.cyl(0, y, 0, 0.15, 0.16, 0.12, '#4b443c', { seg: 6 }); for (const [x, y, z, r] of [[0, 5.2, 0, 1.05], [0.4, 4.2, 0.3, 1], [-0.45, 3.9, -0.2, 0.95], [0.1, 3.3, -0.5, 0.75]]) k.rock(x, y, z, r, '#a9c94a', { soft: 1, jit: 0.05, sy: 1.15 }); tone(k, 2.4, 6.2); G.birch = k.build(0);
+  k = new Kit(6); k.cyl(0, -0.4, 0, 0.2, 0.3, 2, '#6b4a2e', { seg: 4 }); k.ball(0, 3.4, 0, 1.9, '#6ba03c', { det: 0, sy: 0.95 }).ball(0.9, 2.8, 0.4, 1.3, '#6ba03c', { det: 0 }); tone(k, 1.4, 5.2); G.farOak = k.build(0);
+  k = new Kit(7); for (let i = 0; i < 3; i++) k.cone(0, 0.7 + i * 1.6, 0, 1.7 - i * 0.42, 2.6, '#3f7f42', { seg: 6 }); tone(k, 0.4, 6); G.farFir = k.build(0);
+  k = new Kit(8); k.rock(0, 0.2, 0, 1, '#aca497', { jit: 0.02 }); G.rock = k.build(0);
+  k = new Kit(9); for (let i = 0; i < 6; i++) { const a = i * 1.05, l = k.rand(0.4, 0.8); k.tri([Math.cos(a) * 0.08 - 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.08 + 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.35, l, Math.sin(a) * 0.35], '#9ccb4e'); } tone(k, -0.2, 0.7); G.tuft = k.build(0);
+  k = new Kit(10); for (let i = 0; i < 8; i++) { const a = i * 0.8, x = Math.cos(a) * 0.3, z = Math.sin(a) * 0.3, h = k.rand(1.1, 1.9); k.beam([x, -0.4, z], [x * 1.5, h, z * 1.5], 0.035, '#7d9a3c', { seg: 3 }); if (i % 2) k.beam([x * 1.4, h * 0.85, z * 1.4], [x * 1.55, h * 1.12, z * 1.55], 0.08, '#7a4f2a', { seg: 5 }); } G.reed = k.build(0);
+  k = new Kit(11); for (let i = 0; i < 5; i++) { const x = k.rand(-0.5, 0.5), z = k.rand(-0.5, 0.5); k.beam([x, 0, z], [x, 0.35, z], 0.02, '#6a9a38', { seg: 3 }).ball(x, 0.4, z, 0.1, '#ffffff', { det: 0 }); } G.flower = k.build(0);
+  return G;
+}
+
+const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+export const AQ = { a: [-104, -66], b: [-37, -21] };
+const inTown = (x, z, m = 0) => (Math.abs(x) / (41 + m)) ** 2.9 + (Math.abs(z + 4) / (35 + m)) ** 2.9 < 1 && z < 30;
+export function buildNature(scene, mat, light) {
+  const G = treeGeos(), r = rng(11), items = [], bridge = (x, z) => Math.abs(x) < 7 && z > 22 && z < 58;
+  const road = (x, z, d) => EDGES.L.some(([a, b]) => segD(x, z, EDGES.N[a], EDGES.N[b]) < d);
+  const field = (x, z) => z > 54 && z < 89 && Math.abs(x) < 38 && Math.abs(x) > 8;
+  const add = (kind, x, z, s, mask, col) => items.push({ kind, x, z, y: height(x, z) - 0.05, s, ry: r() * 6.28, mask, col, c: 1 });
+  // masque : 1 préhistoire, 2 gaulois, 4 romains
+  const PALE = ['#ffffff', '#f3ffe0', '#e3f2c8', '#fff3c4', '#d8efd0'];
+  for (let i = 0; i < 2400; i++) {
+    const a = r() * 6.283, R = 24 + 82 * Math.sqrt(r()), x = Math.cos(a) * R * 1.1, z = Math.sin(a) * R, d = Math.abs(z - riverZ(x)); if (d < 12 || bridge(x, z)) continue;
+    const dens = noise(x * 0.045 + 9, z * 0.045); let mask = 7;
+    if (inTown(x, z, 4)) { if (inTown(x, z, -9) || Math.abs(x) < 6) continue; mask = 1; if (r() < 0.45) continue; } else if (dens < 0.42 && r() < 0.88) continue;
+    if (road(x, z, 4.5)) mask &= 1; if (field(x, z)) { mask &= 1; if (r() < 0.6) continue; }
+    if (Math.hypot(x - 58, (z + 20)) < 20) mask &= 1; if (segD(x, z, AQ.a, AQ.b) < 6.5) mask &= 3; if (Math.abs(x) < 10 && z > 54 && z < 80) mask &= 1; if (z > 50 && r() < 0.55) continue;
+    if (Math.hypot(x - 43, z - 21) < 11) mask &= 6; if (mask === 7 && r() < 0.22) mask = 3; if (!mask) continue;
+    if (items.some(t => Math.abs(t.x - x) < 2.6 && Math.abs(t.z - z) < 2.6)) continue;
+    const fir = noise(x * 0.03 + 50, z * 0.03) + (z < -40 ? 0.15 : 0) > 0.56, kind = fir ? 'fir' : r() < 0.2 ? 'birch' : 'oak'; add(kind, x, z, 0.85 + r() * 0.55, mask, r() < 0.06 && !fir ? '#ffd27a' : PALE[Math.floor(r() * 5)]);
+  }
+  for (let i = 0; i < (light ? 3800 : 6500); i++) {
+    const a = r() * 6.283, R = 100 + 190 * r(), x = Math.cos(a) * R * 1.1, z = Math.sin(a) * R; if (Math.abs(z - riverZ(x)) < 14 || noise(x * 0.022, z * 0.022) < 0.5 || height(x, z) > 46) continue;
+    const s = segD(x, z, AQ.a, AQ.b) < 7 ? 3 : 7; add(noise(x * 0.02 + 50, z * 0.02) > 0.48 ? 'farFir' : 'farOak', x, z, 0.9 + r() * 0.8, s, PALE[Math.floor(r() * 5)]);
+  }
+  const free = (x, z) => !inTown(x, z, 1) && !road(x, z, 3) && !field(x, z) && !bridge(x, z);
+  for (let i = 0; i < (light ? 3400 : 5200); i++) { const x = (r() - 0.5) * 170, z = -62 + r() * 160, d = Math.abs(z - riverZ(x)); if (d < 9.5) continue; const f = free(x, z); if (!f && (road(x, z, 2.6) || Math.hypot(x, z - 2) < 15)) continue; add(r() < 0.14 ? 'flower' : 'tuft', x, z, 0.7 + r() * 0.9, f ? 7 : inTown(x, z, 0) ? (r() < 0.35 ? 3 : 1) : 1, ['#ffffff', '#fff1a8', '#f7b8d0', '#c5b3f5'][Math.floor(r() * 4)]); if (items.at(-1).kind === 'tuft') items.at(-1).col = PALE[Math.floor(r() * 5)]; }
+  for (let i = 0; i < 520; i++) { const x = (r() - 0.5) * 200, s = r() < 0.5 ? 1 : -1, z = riverZ(x) + s * (6.6 + r() * 2.6), h = height(x, z); if (Math.abs(x) < 6 || (s < 0 && x > 10 && x < 34) || h > 1 || h < -0.7) continue; add(r() < 0.72 ? 'reed' : 'rock', x, z, 0.5 + r() * 0.6, 7, '#ffffff'); }
+  for (let i = 0; i < 130; i++) { const a = r() * 6.283, R = 42 + r() * 90, x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(z - riverZ(x)) < 11 || !free(x, z)) continue; add('rock', x, z, 0.4 + r() * 1.3, 7, '#ffffff'); }
+  const groups = {}; for (const t of items) (groups[t.kind] ||= []).push(t);
+  const o = new T.Object3D(), c = new T.Color(), list = [];
+  for (const [kind, arr] of Object.entries(groups)) {
+    const im = new T.InstancedMesh(G[kind], mat, arr.length); im.castShadow = ['oak', 'fir', 'birch', 'rock'].includes(kind); im.receiveShadow = !kind.startsWith('far'); im.frustumCulled = false;
+    arr.forEach((t, i) => { im.setColorAt(i, c.set(t.col)); t.d = Math.hypot(t.x, t.z - 2); }); scene.add(im); list.push({ im, arr });
+  }
+  const put = (im, t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.ry; o.scale.setScalar(Math.max(1e-4, t.s * t.c)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); };
+  return {
+    count: items.length,
+    set(bit) { for (const { im, arr } of list) { arr.forEach((t, i) => { t.c = t.mask & bit ? 1 : 0; put(im, t, i); }); im.instanceMatrix.needsUpdate = true; } },
+    wave(from, to, R) { for (const { im, arr } of list) { let ch = false; arr.forEach((t, i) => { const a = t.mask & from ? 1 : 0, b = t.mask & to ? 1 : 0; if (a === b) return; const k = smooth(t.d - 2, t.d + 10, R), v = a + (b - a) * k; if (v !== t.c) { t.c = v; put(im, t, i); ch = true; } }); if (ch) im.instanceMatrix.needsUpdate = true; } },
+  };
+}
