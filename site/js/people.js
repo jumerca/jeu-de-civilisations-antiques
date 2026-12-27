@@ -4,7 +4,7 @@ import { Kit, rng } from './kit.js';
 import { height, EDGES } from './world.js';
 import { cart } from './buildings.js';
 
-const MAX = 110, SC = 1.32;
+const MAX = 270, SC = 1.32;
 function parts() {
   const P = {}, one = (n, f) => { const k = new Kit(n.length); f(k); P[n] = k.build(0); };
   one('leg', k => k.cyl(0, -0.82, 0, 0.115, 0.085, 0.82, '#ffffff', { jit: 0 }).box(0, -0.86, 0.05, 0.17, 0.11, 0.3, '#6b4a33', { jit: 0 }));
@@ -36,7 +36,10 @@ export const COUNT = { pre: 26, gaul: 78, rome: 92 };
 export function buildPeople(scene, mat, surface) {
   const P = parts(), I = {}, two = new Set(['leg', 'arm', 'hand']);
   for (const n in P) { const m = new T.InstancedMesh(P[n], mat, two.has(n) ? MAX * 2 : MAX); m.castShadow = ['leg', 'body', 'head', 'scutum', 'basket', 'cape'].includes(n); m.frustumCulled = false; m.setColorAt(0, new T.Color('#fff')); scene.add(m); I[n] = m; }
-  const { N, L } = EDGES, adj = {}; for (const [a, b] of L) { (adj[a] ||= []).push(b); (adj[b] ||= []).push(a); }
+  const N = { ...EDGES.N }; let adj = {}, homes = []; const base = new Set(Object.keys(N));
+  // réseau des rues : celui du village, plus les routes et constructions du joueur
+  function network(nodes, links, hs) { for (const k in N) if (!base.has(k)) delete N[k]; Object.assign(N, nodes); adj = {}; for (const [a, b] of [...EDGES.L, ...links]) { (adj[a] ||= []).push(b); (adj[b] ||= []).push(a); } homes = hs; }
+  network({}, [], []);
   const groundY = (x, z) => surface(x, z, state);
   const loop = new T.CatmullRomCurve3([[-13, 2], [-7, 4], [0, 9.2], [7, 4], [13, 2], [25, 2], [13.6, -9], [13, -28], [0, -31], [-13, -28], [-13, -10]].map(p => new T.Vector3(p[0], 0, p[1])), true, 'catmullrom', 0.25).getSpacedPoints(500), LEN = 500;
   let people = [], state = 'pre', r = rng(5);
@@ -52,8 +55,9 @@ export function buildPeople(scene, mat, surface) {
     const mk = o => people.push({ x: 0, z: 0, ry: 0, ph: r() * 6, h: 0.93 + r() * 0.15, sp: 1.5 + r() * 0.7, lat: (r() - 0.5) * 1.9, born: 0, ...o });
     for (const [kind, x, z, ry] of WORK[st]) mk({ kind, x, z, ry });
     const sold = st === 'pre' ? 4 : st === 'gaul' ? 10 : 18; for (let i = 0; i < sold; i++) { const w = st === 'rome' ? 3 : 2; mk({ kind: 'march', row: Math.floor(i / w), lat: (i % w - (w - 1) / 2) * 0.95, sold: 1, h: 1, ph: 0 }); }
-    const names = Object.keys(N).filter(n => adj[n] && !(st === 'pre' && !['CW', 'CE', 'CN', 'CS', 'S', 'K', 'A', 'B', 'Q'].includes(n)));
+    const names = Object.keys(N).filter(n => base.has(n) && adj[n] && !(st === 'pre' && !['CW', 'CE', 'CN', 'CS', 'S', 'K', 'A', 'B', 'Q'].includes(n)));
     while (people.length < COUNT[st]) { const a = pk(names), opts = adj[a].filter(n => names.includes(n)); if (!opts.length) continue; mk({ kind: 'walk', a, b: pk(opts), t: r(), names, carry: r() < 0.3 }); }
+    for (const h of homes) { if (people.length >= MAX) break; if (adj[h]?.length) for (let i = 0; i < 2 && people.length < MAX; i++) mk({ kind: 'walk', a: h, b: pk(adj[h]), t: r() * 0.6, names: null, carry: r() < 0.3 }); }
     people.forEach((p, i) => {
       const f = r() < 0.45 && !p.sold, set = (n, j, col) => I[n].setColorAt(j, c.set(col)), sk = pk(K.skin), tu = p.sold && st === 'rome' ? '#b8262a' : pk(K.tunic), le = f && st !== 'pre' ? tu : pk(K.leg), ha = pk(K.hair);
       for (const s of [0, 1]) { set('leg', i * 2 + s, le); set('arm', i * 2 + s, K.sleeve || p.sold ? tu : f ? tu : sk); set('hand', i * 2 + s, sk); }
@@ -64,11 +68,11 @@ export function buildPeople(scene, mat, surface) {
   }
   const setP = (n, i, x, y, z, rx = 0, rz = 0) => { loc.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, 0, rz)), s1); I[n].setMatrixAt(i, tmp.multiplyMatrices(root, loc)); };
   function update(t, dt, scale = 1) {
-    const n = people.length; for (const k in I) I[k].count = two.has(k) ? n * 2 : n;
+    const n = scale > 0 ? people.length : 0; if (!n) { for (const k in I) I[k].count = 0; return; } for (const k in I) I[k].count = two.has(k) ? n * 2 : n;
     for (let i = 0; i < n; i++) {
       const p = people[i]; let move = 0, bob = 0, la = 0, lb = 0, aa = 0, ab = 0, dy = 0, lean = 0;
       if (p.kind === 'walk') {
-        const A = N[p.a], B = N[p.b], l = Math.hypot(B[0] - A[0], B[1] - A[1]); p.t += p.sp * dt / l; if (p.t >= 1) { const o = adj[p.b].filter(m => p.names.includes(m)), nx = o.filter(m => m !== p.a); const from = p.b; p.b = nx.length ? nx[Math.floor(r() * nx.length)] : p.a; p.a = from; p.t = 0; }
+        const A = N[p.a], B = N[p.b], l = Math.hypot(B[0] - A[0], B[1] - A[1]); p.t += p.sp * dt / l; if (p.t >= 1) { const o = adj[p.b].filter(m => (!p.names || p.names.includes(m))), nx = o.filter(m => m !== p.a); const from = p.b; if (!adj[from]?.length) { p.t = 1; continue; } p.b = nx.length ? nx[Math.floor(r() * nx.length)] : p.a; p.a = from; p.t = 0; }
         const a = N[p.a], b = N[p.b], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L2, uz = (b[1] - a[1]) / L2, side = Math.abs(p.lat) + 0.35, tx = a[0] + (b[0] - a[0]) * p.t - uz * side, tz = a[1] + (b[1] - a[1]) * p.t + ux * side;
         if (!p.init) { p.x = tx; p.z = tz; p.init = 1; } const k = Math.min(1, dt * 3.5); p.x += (tx - p.x) * k; p.z += (tz - p.z) * k; let d = Math.atan2(ux, uz) - p.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ry += d * Math.min(1, dt * 6); move = p.sp;
       } else if (p.kind === 'march') {
@@ -90,7 +94,7 @@ export function buildPeople(scene, mat, surface) {
     }
     for (const n in I) I[n].instanceMatrix.needsUpdate = true;
   }
-  return { populate, update, get list() { return people; }, groundY };
+  return { populate, update, network, get list() { return people; }, groundY };
 }
 
 /* ---------- animaux ---------- */
@@ -110,18 +114,19 @@ export function buildAnimals(scene, mat, groundY) {
     ox: beast({ seed: 5, L: 2.3, H: 1.15, W: 1, leg: 0.72, c: '#c08a55', lr: 0.13, extra: k => { k.ball(0, 1.65, 1.15, 0.36, '#c08a55', { sz: 1.35 }).ball(0, 1.52, 1.58, 0.22, '#ecd9bf'); for (const s of [-1, 1]) k.arc([[s * 0.2, 1.85, 1.05], [s * 0.6, 1.95, 1.1], [s * 0.72, 2.3, 1.2]], 0.075, 0.025, '#f2ead8', { n: 4 }); } }),
   };
   const kc = new Kit(12); cart(kc, '#e0b04a'); const cartM = new T.Mesh(kc.build(0), mat); cartM.castShadow = true; scene.add(cartM);
-  const M = {}; for (const n in D) { M[n] = ['b', 'l1', 'l2'].map(p => { const m = new T.InstancedMesh(D[n][p], mat, 10); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); }
+  const M = {}; for (const n in D) { M[n] = ['b', 'l1', 'l2'].map(p => { const m = new T.InstancedMesh(D[n][p], mat, 60); m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); }
   const HERD = {
     pre: { mammoth: [[43, 21, 7], [43, 21, 7.5], [-22, 64, 9], [-32, 72, 7], [-14, 74, 8]], deer: [[24, 64, 8], [30, 70, 6], [22, 72, 7], [-54, 4, 6], [54, 6, 6]] },
     gaul: { sheep: [[56, 10, 6], [60, 14, 5], [53, 14, 6], [58, 6, 5], [62, 9, 4], [-54, 14, 5], [-57, 11, 4]], boar: [[-31, 13, 1.5], [-33, 11, 1.2], [6, 66, 3], [4.5, 70, 2.5], [-29, -9.5, 0.8]] },
     rome: { sheep: [[56, 10, 6], [60, 14, 5], [53, 14, 6], [58, 6, 5], [62, 9, 4], [-54, 14, 5], [-57, 11, 4], [50, 9, 5]], boar: [[4.5, 74, 2.5]], ox: [[-52, 20, 4]] },
   };
+  const wild = []; { const rr = rng(77); for (let i = 0; i < 400 && wild.length < 48; i++) { const x = (rr() - 0.5) * 2800, z = (rr() - 0.5) * 2600; if (Math.hypot(x, z) < 190) continue; if ([[0, 0], [16, 0], [-16, 0], [0, 12], [0, -12]].some(o => { const h = height(x + o[0], z + o[1]); return h < 2 || h > 34; })) continue; for (let j = 0; j < 4; j++) wild.push([x + (rr() - 0.5) * 9, z + (rr() - 0.5) * 9, 4 + rr() * 6]); } }
   const way = [[-54, 4], [-39, 2], [-13, 2], [-8.4, 4], [-3, 9.6], [0, 15], [0, 28], [0, 53], [2.5, 55.5], [30, 55]], wl = []; let tot = 0; for (let i = 1; i < way.length; i++) { const l = Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]); wl.push(l); tot += l; }
   const at = s => { s = Math.max(0, Math.min(tot - 0.01, s)); let i = 0; while (s > wl[i]) s -= wl[i++]; const a = way[i], b = way[i + 1], k = s / wl[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
   let herd = [], st = 'pre'; const root = new T.Matrix4(), loc = new T.Matrix4(), tmp = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   const draw = (n, i, x, y, z, ry, w, s) => { const g = D[n]; root.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), new T.Vector3(s, s, s)); M[n][0].setMatrixAt(i, root); for (const [j, a] of [[1, w], [2, -w]]) { loc.compose(v.set(0, g.leg, 0), q.setFromEuler(e.set(a, 0, 0)), one); M[n][j].setMatrixAt(i, tmp.multiplyMatrices(root, loc)); } };
   return {
-    populate(s) { st = s; herd = []; for (const n in D) (HERD[s][n] || []).forEach((h, i) => herd.push({ n, cx: h[0], cz: h[1], R: h[2], ph: i * 2.1 + n.length, i })); if (s !== 'pre') herd.push({ n: 'ox', cart: 1, i: (HERD[s].ox || []).length }); for (const n in D) for (const m of M[n]) m.count = herd.filter(h => h.n === n).length; cartM.visible = s !== 'pre'; },
+    populate(s) { st = s; herd = []; for (const n in D) (HERD[s][n] || []).forEach((h, i) => herd.push({ n, cx: h[0], cz: h[1], R: h[2], ph: i * 2.1 + n.length, i })); wild.forEach((h, i) => { const n = s === 'pre' && i % 8 < 3 ? 'mammoth' : 'deer'; herd.push({ n, cx: h[0], cz: h[1], R: h[2], ph: i * 1.7, i: herd.filter(q => q.n === n).length }); }); if (s !== 'pre') herd.push({ n: 'ox', cart: 1, i: (HERD[s].ox || []).length }); for (const n in D) for (const m of M[n]) m.count = herd.filter(h => h.n === n).length; cartM.visible = s !== 'pre'; },
     update(t, scale = 1) {
       for (const h of herd) {
         if (h.cart) { const T2 = (tot - 8) / 1.5, u = (t / T2) % 2, f = u < 1, s = 4 + (f ? u : 2 - u) * (tot - 8), [x, z] = at(s), [x2, z2] = at(s + (f ? 2 : -2)), [xb, zb] = at(s - (f ? 3.9 : -3.9)), ry = Math.atan2(x2 - x, z2 - z), rc = Math.atan2(x - xb, z - zb); draw('ox', h.i, x, groundY(x, z), z, ry, Math.sin(t * 4) * 0.3, 1.1 * scale); const cy = groundY(xb, zb); cartM.position.set(xb, cy, zb); cartM.rotation.set(-Math.atan2(groundY(x, z) - cy, 3.9), rc, 0, 'YXZ'); cartM.scale.setScalar(1.05 * scale); continue; }

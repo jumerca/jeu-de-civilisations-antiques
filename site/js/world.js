@@ -5,29 +5,62 @@ import { rng } from './kit.js';
 export const WATER = 0.35, FLAT = 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
 }
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + noise(x * 4.3, y * 4.3 + 9) * 0.17;
 
-export const riverZ = x => 38 + 5.5 * Math.sin(x * 0.03 + 0.5) + 14 * smooth(50, 170, Math.abs(x)) * Math.sin(x * 0.017);
-export function height(x, z) {
-  const d = Math.abs(z - riverZ(x)), r = Math.hypot(x * 0.85, z * (z > 0 ? 0.8 : 1));
-  let hills = smooth(72, 190, r) * (4 + 26 * fbm(x * 0.013 + 3, z * 0.013 + 7));
-  hills += smooth(150, 330, -z + Math.abs(x) * 0.25) * (18 + 70 * Math.abs(fbm(x * 0.009, z * 0.009 + 20)));
-  if (z > 60) hills *= 0.45;
-  hills *= smooth(9, 90, d);
-  const h = FLAT + hills + smooth(55, 80, r) * (noise(x * 0.09, z * 0.09) - 0.5) * 1.6 * smooth(10, 20, d);
-  const bank = 6.6 + (noise(x * 0.12, z > riverZ(x) ? 3 : 9) - 0.5) * 2.2;
-  return -2.6 + (h + 2.6) * smooth(bank - 2.2, bank + 4, d);
+/* ---------- géographie : un carré de 4 km de côté, le village de départ au centre ---------- */
+export const HALF = 2048;
+export const riverZ = x => { const a = Math.abs(x), k = smooth(160, 620, a); return 38 + 5.5 * Math.sin(x * 0.03 + 0.5) + 14 * smooth(50, 170, a) * Math.sin(x * 0.017) + (k ? k * (170 * Math.sin(x * 0.0031 + 0.4) + 55 * Math.sin(x * 0.0079 + 1)) : 0); };
+const northX = z => 660 + 100 * Math.sin(z * 0.0056) + 36 * Math.sin(z * 0.017), southX = z => -830 + 130 * Math.sin(z * 0.0047 + 2) + 34 * Math.sin(z * 0.015);
+const LAKES = [[-540, -640, 200, 125], [470, 800, 150, 105], [-1380, 420, 170, 230], [1010, -900, 120, 90]];
+export const PLACES = [['Montagnes du Nord', 60, -1690], ['Grand lac', -540, -640], ['Lac du Sud', 470, 800], ['Lac de l’Ouest', -1380, 420], ['La mer', 1800, 620], ['Monts du Couchant', -1810, -640], ['Grandes plaines', -250, 1330]];
+const coast = z => 1490 + 190 * Math.sin(z * 0.0021 + 1) + 70 * Math.sin(z * 0.0073);
+// distance signée à l'eau, en largeurs de berge : < 0 dans l'eau, > 0 à terre
+let wide = 0; // de loin, le maillage est lâche : on élargit les cours d'eau pour qu'ils restent continus
+function shore(x, z) {
+  let m = 400, rz = riverZ(x), dz = Math.abs(z - rz); const w = 1 + smooth(170, 1350, x) * 2.6 + smooth(-300, -1500, x) * 0.3;
+  if (dz < 420 * 1.6) { const s = (riverZ(x + 2) - riverZ(x - 2)) / 4; m = dz / Math.sqrt(1 + s * s) - (6.6 + (noise(x * 0.12, z > rz ? 3 : 9) - 0.5) * 2.2) * w; }
+  if (z < rz && z > -1560 && Math.abs(x - 660) < 560) { const s = (northX(z + 2) - northX(z - 2)) / 4; m = Math.min(m, Math.abs(x - northX(z)) / Math.sqrt(1 + s * s) - 6.2 * smooth(-1600, -900, z) - 0.6); }
+  if (z > rz && z < 1760 && Math.abs(x + 830) < 580) { const s = (southX(z + 2) - southX(z - 2)) / 4; m = Math.min(m, Math.abs(x - southX(z)) / Math.sqrt(1 + s * s) - 6 * smooth(1800, 1100, z) - 0.6); }
+  m -= wide;
+  for (const [cx, cz, rx, ry] of LAKES) { const e = Math.hypot((x - cx) / rx, (z - cz) / ry); if (e < 3.4) m = Math.min(m, (e - 1 - (noise(x * 0.012 + cx, z * 0.012) - 0.5) * 0.45) * Math.min(rx, ry)); }
+  if (x > 1080) { let c = coast(z) - x + (noise(x * 0.01, z * 0.01) - 0.5) * 60; if (c < -90) { const isl = fbm(x * 0.0055 + 70, z * 0.0055 + 30); c = Math.max(c, (isl - 0.63) * 420); } m = Math.min(m, c); }
+  return m;
 }
+export const forest = (x, z) => fbm(x * 0.0052 + 90, z * 0.0052 + 17) * 0.8 + noise(x * 0.021, z * 0.021 + 60) * 0.2;
+function raw(x, z) {
+  const d = shore(x, z), r = Math.hypot(x * 0.85, z * (z > 0 ? 0.8 : 1)), out = smooth(72, 190, r); let h = FLAT;
+  if (out > 0) {
+    const hm = smooth(0.54, 0.76, fbm(x * 0.0019 + 11, z * 0.0019 + 4)); let up = (noise(x * 0.012, z * 0.012) - 0.35) * 3 + (hm > 0 ? hm * (8 + 58 * fbm(x * 0.0065 + 3, z * 0.0065 + 7)) : 0);
+    const w = (noise(x * 0.0022 + 5, z * 0.0022) - 0.5) * 420, mt = Math.max(smooth(-1130, -1750, z + w), smooth(-1430, -1930, x + w * 0.8), smooth(1720, 2300, z + w * 0.5) * 0.4);
+    if (mt > 0) { const q = 1 - Math.abs(2 * noise(x * 0.0043, z * 0.0043 + 20) - 1), q2 = 1 - Math.abs(2 * noise(x * 0.0105 + 8, z * 0.0105) - 1); up += mt * (24 + 170 * q * q + 62 * q2 * q + 18 * noise(x * 0.034, z * 0.034)); }
+    h += Math.max(-0.6, up) * out * smooth(6, 95, d);
+  }
+  const t = smooth(-2.2, 4, d); return -2.6 - 9 * smooth(-14, -120, d) + (h + 2.6) * t;
+}
+// terrassements : chaque construction aplanit son sol
+const CELL = 48, pads = new Map(), key = (i, j) => i * 4096 + j; let padCount = 0;
+const each = (p, f) => { const R = Math.hypot(p.w, p.d) + 8; for (let i = Math.floor((p.x - R) / CELL); i <= Math.floor((p.x + R) / CELL); i++) for (let j = Math.floor((p.z - R) / CELL); j <= Math.floor((p.z + R) / CELL); j++) f(key(i, j)); };
+export function addPad(p) { padCount++; p.c = Math.cos(p.a); p.s = Math.sin(p.a); each(p, k => { if (!pads.has(k)) pads.set(k, []); pads.get(k).push(p); }); }
+export function removePad(p) { padCount--; each(p, k => pads.set(k, pads.get(k).filter(q => q !== p))); }
+const padsAt = (x, z) => padCount ? pads.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) : null;
+const pdist = (p, x, z) => { const X = x - p.x, Z = z - p.z; return Math.hypot(Math.max(0, Math.abs(X * p.c - Z * p.s) - p.w), Math.max(0, Math.abs(X * p.s + Z * p.c) - p.d)); };
+export const natural = raw;
+export function height(x, z) {
+  const h = raw(x, z), L = padsAt(x, z); if (!L || !L.length) return h; let S = 0, W = 0, m = 0;
+  for (const p of L) { const d = pdist(p, x, z); if (d < 6) { const k = smooth(6, 0.6, d), w = k / (d + 0.12) ** 2; S += w * p.h; W += w; if (k > m) m = k; } }
+  return W ? h + (S / W - h) * m : h;
+}
+export const padAt = (x, z, m = 0) => { const L = padsAt(x, z); return L ? L.some(p => pdist(p, x, z) < m) : false; };
 
 export const uni = { night: { value: 0 }, time: { value: 0 }, wave: { value: 1e4 }, texA: { value: null }, texB: { value: null } };
 
-const NOISE = `
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+export const NOISE = `
+float h21(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`;
 
 // matériau commun à toutes les constructions : couleur par sommet, grain, lumière des fenêtres la nuit
@@ -46,29 +79,26 @@ export function buildingMaterial() {
 
 /* ---------- terrain ---------- */
 export const TEX = { x0: -80, z0: -58, w: 160, d: 160 };
-export function makeTerrain() {
-  const N = 230, w = u => 78 * u + 262 * Math.sign(u) * Math.abs(u) ** 4.5, P = [], C = [], I = [], c = new T.Color();
-  const col = { a: new T.Color('#7fb23f'), b: new T.Color('#a5c850'), c: new T.Color('#5f9a38'), dry: new T.Color('#d3c469'), sand: new T.Color('#ead399'), bed: new T.Color('#a89a6a'), rock: new T.Color('#a89e90'), snow: new T.Color('#f5f8fb') };
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = w(i / N * 2 - 1), z = w(j / N * 2 - 1) + 8, y = height(x, z); P.push(x, y, z); }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
-  const n = g.attributes.normal;
-  for (let i = 0; i < P.length; i += 3) {
-    const x = P[i], y = P[i + 1], z = P[i + 2], f = fbm(x * 0.035, z * 0.035), q = noise(x * 0.4, z * 0.4), ny = n.getY(i / 3);
-    c.copy(col.a).lerp(col.b, smooth(0.42, 0.72, f)).lerp(col.c, smooth(0.5, 0.2, f)).lerp(col.dry, smooth(0.62, 0.85, fbm(x * 0.02 + 40, z * 0.02)) * 0.55);
-    c.multiplyScalar(0.93 + q * 0.14);
-    c.lerp(col.rock, smooth(0.86, 0.68, ny) * smooth(8, 26, y)).lerp(col.rock, smooth(45, 62, y)).lerp(col.snow, smooth(58, 72, y + q * 8));
-    c.lerp(col.sand, smooth(1.85, 1.2, y + q * 0.3)).lerp(col.bed, smooth(0.1, -1.2, y));
-    C.push(c.r, c.g, c.b);
-  }
-  g.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+const PAL = Object.fromEntries(Object.entries({ a: '#7fb23f', b: '#a5c850', c: '#5f9a38', dry: '#d3c469', sand: '#ead399', bed: '#a89a6a', rock: '#a89e90', snow: '#f5f8fb', wood: '#4c8436', dirt: '#b3935d' }).map(([k, v]) => [k, new T.Color(v)]));
+export function groundColor(c, x, y, z, ny, map) {
+  const f = fbm(x * 0.035, z * 0.035), q = noise(x * 0.4, z * 0.4), far = smooth(95, 150, Math.hypot(x, z));
+  c.copy(PAL.a).lerp(PAL.b, smooth(0.42, 0.72, f)).lerp(PAL.c, smooth(0.5, 0.2, f)).lerp(PAL.dry, smooth(0.56, 0.8, fbm(x * 0.004 + 40, z * 0.004)) * 0.6);
+  if (far) c.lerp(PAL.wood, far * 0.8 * smooth(0.47, 0.6, forest(x, z)) * smooth(78, 60, y));
+  c.multiplyScalar(0.93 + q * 0.14); if (map) c.lerp(PAL.rock, smooth(0.84, 0.64, ny) * smooth(10, 30, y)).lerp(PAL.rock, smooth(74, 104, y + q * 14)).lerp(PAL.snow, smooth(142, 168, y + q * 16));
+  c.lerp(PAL.sand, smooth(1.85, 1.2, y + q * 0.3)).lerp(PAL.bed, smooth(0.1, -1.2, y));
+  const L = padsAt(x, z); if (L) for (const p of L) { const d = pdist(p, x, z) + (q - 0.5) * 1.6; if (d < 3) c.lerp(PAL.dirt, 0.78 * smooth(2.8, 0.4, d)); }
+}
+function terrainMaterial() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { tA: uni.texA, tB: uni.texB, uWave: uni.wave });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform sampler2D tA,tB;uniform float uWave;' + NOISE)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vNy=normal.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(rk>.01){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)>.55)normal=normalize(mix(normal,fn,rk*.85));}').replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy;uniform sampler2D tA,tB;uniform float uWave;' + NOISE)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float g1=vn(vP.xz*2.6),g2=vn(vP.xz*9.);
+        float dv=length(vViewPosition),k1=smoothstep(420.,60.,dv),k2=smoothstep(130.,30.,dv);float g1=mix(.5,vn(vP.xz*2.6),k1),g2=mix(.5,vn(vP.xz*9.),k2);diffuseColor.rgb*=.93+.14*vn(vP.xz*.11);float rk=0.;
+        if(vP.y>9.){float b1=vn(vP.xz*.045),b2=vn(vP.xz*.21),b=b1*.6+b2*.4;rk=clamp(smoothstep(.05,-.03,vNy-.8-(b-.5)*.22)*smoothstep(9.,20.,vP.y)+smoothstep(-5.,5.,vP.y-92.+(b-.5)*46.),0.,1.);
+          float sr=vn(vec2(vP.y*.32+b1*5.,(vP.x+vP.z)*.02));vec3 rc=mix(vec3(.3,.27,.235),vec3(.5,.45,.38),sr*.65+b2*.35);
+          float sn=smoothstep(-4.,4.,vP.y-150.+(b-.5)*60.-smoothstep(.75,.5,vNy)*34.);diffuseColor.rgb=mix(diffuseColor.rgb,rc,rk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.97),sn);}
         diffuseColor.rgb*=.88+.16*g1+.12*g2;
         vec2 uv=vec2((vP.x-(${TEX.x0}.))/${TEX.w}.,(vP.z-(${TEX.z0}.))/${TEX.d}.);
         if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
@@ -79,15 +109,11 @@ export function makeTerrain() {
           diffuseColor.rgb=mix(diffuseColor.rgb,t.rgb*(.9+.12*g1+.08*g2),al);
         }`);
   };
-  const mesh = new T.Mesh(g, m); mesh.receiveShadow = true; return mesh;
+  return m;
 }
 
-/* ---------- rivière ---------- */
-export function makeWater(env) {
-  const P = [], D = [], I = [], nx = 260, nz = 16;
-  for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, x = 90 * u + 250 * u ** 5; for (let j = 0; j <= nz; j++) { const z = riverZ(x) + (j / nz * 2 - 1) * 13; P.push(x, WATER, z); D.push(WATER - height(x, z)); } }
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = i * (nz + 1) + j; I.push(a, a + 1, a + nz + 1, a + 1, a + nz + 2, a + nz + 1); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('dep', new T.Float32BufferAttribute(D, 1)); g.setIndex(I);
+/* ---------- eau : une nappe par morceau de terrain ---------- */
+function waterMaterial(env) {
   const m = new T.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { uT: uni.time, uNight: uni.night, sky: { value: env.sky }, sun: { value: env.sunDir }, sunC: { value: env.sunCol }, fogC: { value: env.fog }, fogR: { value: env.fogR }, lit: env.lit },
@@ -96,11 +122,11 @@ export function makeWater(env) {
       uniform float uT,uNight,lit;uniform vec3 sky,sun,sunC,fogC;uniform vec2 fogR;varying float vD;varying vec3 vP;
       float wv(vec2 p){return vn(p*vec2(.45,1.1)+vec2(uT*.7,0.))*.6+vn(p*vec2(1.3,2.4)+vec2(uT*1.1,uT*.25))*.3+vn(p*3.7-vec2(uT*.6,uT*.4))*.14;}
       void main(){
-        vec2 p=vP.xz;float e=.25,h=wv(p);vec3 n=normalize(vec3((h-wv(p+vec2(e,0.)))*.55,1.*e*2.4,(h-wv(p+vec2(0.,e)))*.55));
+        vec2 p=vP.xz;float dv=length(cameraPosition-vP),kf=smoothstep(900.,90.,dv);float e=.25,h=mix(.5,wv(p),kf);vec3 n=normalize(vec3((wv(p)-wv(p+vec2(e,0.)))*.55*kf,1.*e*2.4,(wv(p)-wv(p+vec2(0.,e)))*.55*kf));
         vec3 v=normalize(cameraPosition-vP);float d=clamp(vD/2.4,0.,1.);
-        vec3 c=mix(vec3(.13,.56,.55),vec3(.015,.17,.34),smoothstep(.05,1.,d));c*=.8+.5*h;
+        vec3 c=mix(vec3(.13,.56,.55),vec3(.015,.17,.34),smoothstep(.05,1.,d));c=mix(c,vec3(.008,.1,.25),smoothstep(3.,10.,vD)*.8);c*=.8+.5*h;
         float f=pow(1.-max(dot(n,v),0.),3.);c=mix(c*lit,sky,clamp(.08+f*.75,0.,1.));
-        float sp=pow(max(dot(reflect(-sun,n),v),0.),90.);c+=sunC*sp*.9;
+        float sp=pow(max(dot(reflect(-sun,n),v),0.),90.);c+=sunC*sp*.9*kf;
         float edge=vD+(vn(p*1.6+vec2(uT*.35,0.))-.5)*.5;
         float foam=smoothstep(.34,.12,edge)*smoothstep(-.12,.06,edge)*.75;
         c=mix(c,vec3(.95,.98,1.)*(lit*.9+.05),foam);
@@ -111,7 +137,47 @@ export function makeWater(env) {
         #include <colorspace_fragment>
       }`,
   });
-  const w = new T.Mesh(g, m); w.renderOrder = 1; return w;
+  return m;
+}
+
+const G = 32, ROOT = 8192, MAXL = 8;
+export class World {
+  constructor(scene, env, light) { this.scene = scene; this.map = new Map(); this.mt = terrainMaterial(); this.mw = waterMaterial(env); this.f = light ? 2 : 2.7; this.t = 0; this.H = new Float32Array((G + 3) ** 2);
+    const I = [], S = G + 1; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * S + i; I.push(a, a + S, a + 1, a + 1, a + S, a + S + 1); } this.iw = new T.BufferAttribute(new Uint16Array(I), 1);
+    const B = S * S; for (let e = 0; e < 4; e++) for (let i = 0; i < G; i++) { const v = i => e === 0 ? i : e === 1 ? G * S + i : e === 2 ? i * S : i * S + G, a = v(i), b = v(i + 1), p = B + e * S + i, q = p + 1; I.push(a, b, p, b, q, p, a, p, b, b, p, q); } this.it = new T.BufferAttribute(new Uint16Array(I), 1); }
+  fill(n) {
+    const { x0, z0, s } = n, d = s / G, H = this.H, W = G + 3, S = G + 1, V = S * S + 4 * S, P = new Float32Array(V * 3), N = new Float32Array(V * 3), C = new Float32Array(V * 3), c = new T.Color(); let lo = 1e9, hi = -1e9; wide = Math.max(0, d * 0.62 - 1.6);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = height(x0 + (i - 1) * d, z0 + (j - 1) * d); wide = 0;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = (j + 1) * W + i + 1, o = (j * S + i) * 3, x = x0 + i * d, z = z0 + j * d, y = H[k]; let nx = (H[k - 1] - H[k + 1]) / (2 * d), nz = (H[k - W] - H[k + W]) / (2 * d); const l = 1 / Math.hypot(nx, 1, nz); P[o] = x; P[o + 1] = y; P[o + 2] = z; N[o] = nx * l; N[o + 1] = l; N[o + 2] = nz * l; groundColor(c, x, y, z, l); C[o] = c.r; C[o + 1] = c.g; C[o + 2] = c.b; if (y < lo) lo = y; if (y > hi) hi = y; }
+    for (let e = 0; e < 4; e++) for (let i = 0; i < S; i++) { const a = (e === 0 ? i : e === 1 ? G * S + i : e === 2 ? i * S : i * S + G) * 3, o = (S * S + e * S + i) * 3; for (let k = 0; k < 3; k++) { P[o + k] = P[a + k]; N[o + k] = N[a + k]; C[o + k] = C[a + k]; } P[o + 1] -= d * 1.6 + 0.3; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(this.it); g.boundingSphere = new T.Sphere(new T.Vector3(x0 + s / 2, (lo + hi) / 2, z0 + s / 2), Math.hypot(s * 0.708, (hi - lo) / 2 + 2));
+    if (n.mesh) { n.mesh.geometry.dispose(); n.mesh.geometry = g; } else { n.mesh = new T.Mesh(g, this.mt); n.mesh.receiveShadow = true; n.mesh.visible = false; n.mesh.matrixAutoUpdate = false; this.scene.add(n.mesh); }
+    n.lo = lo; n.hi = hi; if (n.water) { this.scene.remove(n.water); n.water.geometry.dispose(); n.water = null; }
+    if (lo < WATER + 0.05) { const Q = new Float32Array(S * S * 3), D = new Float32Array(S * S); for (let i = 0; i < S * S; i++) { Q[i * 3] = P[i * 3]; Q[i * 3 + 1] = WATER; Q[i * 3 + 2] = P[i * 3 + 2]; D[i] = WATER - P[i * 3 + 1]; } const w = new T.BufferGeometry(); w.setAttribute('position', new T.BufferAttribute(Q, 3)); w.setAttribute('dep', new T.BufferAttribute(D, 1)); w.setIndex(this.iw); w.boundingSphere = g.boundingSphere; n.water = new T.Mesh(w, this.mw); n.water.renderOrder = 1; n.water.visible = false; n.water.matrixAutoUpdate = false; this.scene.add(n.water); }
+    n.dirty = false; return n;
+  }
+  node(l, i, j) { const k = l * 1e6 + i * 1000 + j; let n = this.map.get(k); if (!n) { const s = ROOT / 2 ** l; n = { l, i, j, s, x0: -ROOT / 2 + i * s, z0: -ROOT / 2 + j * s, mesh: null }; this.map.set(k, n); } n.t = this.t; return n; }
+  update(cam, far, budget) {
+    this.t++; const t0 = performance.now(), c = cam.position, show = new Set(); let built = 0; const can = () => performance.now() - t0 < budget;
+    const ok = n => { if (n.mesh && !n.dirty) return true; if (can()) { this.fill(n); built++; return true; } this.late = true; return !!n.mesh; }; this.late = false;
+    const go = n => {
+      const dx = Math.max(0, n.x0 - c.x, c.x - n.x0 - n.s), dz = Math.max(0, n.z0 - c.z, c.z - n.z0 - n.s), d = Math.hypot(dx, dz, Math.max(0, c.y - (n.hi ?? 200))); if (d > far) return;
+      if (n.l < MAXL && d < n.s * this.f) { const k = [0, 1, 2, 3].map(q => this.node(n.l + 1, n.i * 2 + (q & 1), n.j * 2 + (q >> 1))); let all = true; for (const q of k) if (!ok(q)) all = false; if (all) return k.forEach(go); }
+      show.add(n);
+    };
+    const r = this.node(0, 0, 0); if (!r.mesh) this.fill(r); go(r);
+    for (const n of this.map.values()) if (n.mesh) { const v = show.has(n); n.mesh.visible = v; if (n.water) n.water.visible = v; }
+    if (this.map.size > 1100) for (const [k, n] of [...this.map].sort((a, b) => a[1].t - b[1].t).slice(0, 260)) if (this.t - n.t > 60 && n.l > 1) { if (n.mesh) { this.scene.remove(n.mesh); n.mesh.geometry.dispose(); } if (n.water) { this.scene.remove(n.water); n.water.geometry.dispose(); } this.map.delete(k); }
+    return built;
+  }
+  dirty(x, z, r) { for (const n of this.map.values()) if (n.mesh && n.l > 2 && x + r > n.x0 && x - r < n.x0 + n.s && z + r > n.z0 && z - r < n.z0 + n.s) n.dirty = true; }
+}
+
+/* ---------- carte dessinée ---------- */
+export function* drawMap(ctx, n) {
+  const im = ctx.createImageData(n, n), c = new T.Color(), s = HALF * 2 / n; let prev = new Float32Array(n);
+  for (let j = 0; j < n; j++) { let left = 0; for (let i = 0; i < n; i++) { const x = -HALF + (i + 0.5) * s, z = -HALF + (j + 0.5) * s, y = raw(x, z), o = (j * n + i) * 4; if (y < WATER) { const k = smooth(0, 9, WATER - y); c.setRGB(0.2 - 0.12 * k, 0.52 - 0.22 * k, 0.74 - 0.2 * k, T.SRGBColorSpace); } else { groundColor(c, x, y, z, 1, 1); const sh = 1 + Math.max(-0.42, Math.min(0.3, ((y - left) + (y - prev[i])) / s * 0.6)); c.multiplyScalar(sh); } left = y; prev[i] = y; c.convertLinearToSRGB(); im.data[o] = c.r * 255; im.data[o + 1] = c.g * 255; im.data[o + 2] = c.b * 255; im.data[o + 3] = 255; } if (j % 24 === 23) yield j / n; }
+  ctx.putImageData(im, 0, 0);
 }
 
 /* ---------- ciel ---------- */
@@ -123,14 +189,14 @@ export function makeSky(env) {
       void main(){vec3 n=normalize(d);float y=max(n.y,0.);vec3 c=mix(hor,top,pow(y,.55));
         float s=max(dot(n,sun),0.);c+=sunC*(pow(s,600.)*4.+pow(s,14.)*.18);
         vec2 q=n.xz/(n.y+.18)*1.6+uT*.006;float k=vn(q)*.5+vn(q*2.1)*.27+vn(q*4.3)*.15+vn(q*9.)*.08;
-        c=mix(c,mix(hor,vec3(1.),.6)*(1.-uNight*.85),smoothstep(.52,.78,k)*smoothstep(.02,.2,n.y)*.8);
+        c=mix(c,mix(hor,vec3(1.),.6)*(1.-uNight*.85),smoothstep(.52,.78,k)*smoothstep(.07,.32,n.y)*.8);
         vec2 g=floor(n.xz/(n.y+.3)*90.);c+=step(.992,h21(g))*uNight*smoothstep(.05,.3,n.y)*.8;
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const s = new T.Mesh(new T.SphereGeometry(600, 24, 16), m); s.frustumCulled = false; s.renderOrder = -1; return s;
+  const s = new T.Mesh(new T.SphereGeometry(50, 24, 16), m); s.frustumCulled = false; s.renderOrder = -1; return s;
 }
 
 /* ---------- sols peints ---------- */

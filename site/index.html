@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Premiers feux</title>
-<meta name="claude:search" content="Scène 3D jouable d'un jeu de civilisations et de construction de ville, en français. Un campement préhistorique au bord d'une rivière devient, d'un bouton, un village gaulois ou une cité romaine. On se déplace, on zoome, on touche les bâtiments et on passe du jour à la nuit. Style maquette colorée, dans l'esprit d'un city-builder historique ou d'Age of Empires.">
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="claude:search" content="Jeu 3D de civilisations et de construction de villes, en français, sur une carte de quatre kilomètres de côté : plaines, forêts, montagnes, lacs et mer. On part d'un campement préhistorique, on pose bâtiments et routes, on fonde plusieurs villes, puis tout devient gaulois ou romain. Style maquette colorée, dans l'esprit d'un city-builder historique ou d'Age of Empires.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Outfit:wght@400;500;600&display=swap">
 <style>
@@ -53,8 +54,36 @@ button:disabled{opacity:.55;cursor:default}
 #jauge{width:min(260px,70vw);height:8px;border-radius:9px;background:#ffffff2e;overflow:hidden}
 #barre{height:100%;width:2%;background:#ffb04a;border-radius:9px;transition:width .25s}
 .pret #charge{opacity:0;visibility:hidden}
-@media(min-width:760px){.barre{grid-template-columns:150px 150px 1fr;width:660px}#passer{grid-column:auto;height:52px}#fiche{width:660px}}
-@media(max-height:460px){.bas{justify-items:end}.barre{width:min(56%,520px)}#fiche{width:min(56%,520px)}#aide{display:none}#annonce{inset:12% 0 auto}}
+#ouvrir{position:fixed;left:max(16px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 98px);width:104px;height:104px;padding:0;border-radius:14px;overflow:hidden;border:4px solid var(--pan);box-shadow:0 6px 20px #1a140a40;background:var(--pan);opacity:0;transition:opacity .8s}
+.pret #ouvrir{opacity:1}
+#mini{width:100%;height:100%;display:block}
+#vise{position:absolute;aspect-ratio:1.4;border:2px solid #fff;border-radius:3px;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #0006}
+#noms{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#noms b{position:absolute;left:0;top:0;font:400 17px/1.1 Marcellus,Georgia,serif;color:#fff;text-shadow:0 1px 5px #14200acc,0 0 2px #14200a;white-space:nowrap}
+#noms .ville{background:#b3202a;border-radius:8px;padding:5px 12px 6px;font-size:18px;text-shadow:none;box-shadow:0 3px 12px #0005}
+#avis{position:fixed;top:calc(max(16px,env(safe-area-inset-top)) + 98px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 18px;white-space:nowrap;z-index:3}
+#batir{justify-self:end;display:flex;align-items:center;gap:8px;height:56px;padding:0 20px 0 14px;border-radius:18px;background:#1f5f86;color:#fff;font-size:18px;font-weight:600;box-shadow:0 8px 24px #1a140a55}
+#batir svg{width:32px;height:32px}
+.chantier #batir,.chantier .barre,.chantier #aide{display:none}
+#demolir{margin-top:10px;padding:0 18px;border-radius:12px;background:#f7d9d6;color:#8f1720}
+#atelier{background:var(--pan);border-radius:22px;padding:8px;box-shadow:0 8px 28px #1a140a55;width:min(100%,860px);display:grid;gap:8px}
+.titre{display:flex;align-items:center;gap:10px}.titre p,.titre h2{margin:0 auto 0 10px}.titre h2{font:400 24px/1.1 Marcellus,Georgia,serif}
+.titre button{padding:0 16px;border-radius:12px;background:#efe9dc}
+#choix{display:flex;gap:8px;overflow-x:auto;padding:3px;scrollbar-width:none;overscroll-behavior:contain}
+#choix button{flex:none;width:98px;padding:0 0 6px;border-radius:13px;background:#efe9dc;overflow:hidden;font-size:13px;line-height:1.15;display:grid;gap:5px;align-content:start}
+#choix canvas{width:100%;height:76px;object-fit:cover;display:block}#choix span{padding:0 5px}
+#choix button[aria-pressed=true]{box-shadow:0 0 0 3px #1f5f86;background:#d8e8f2}
+.gestes{display:flex;gap:8px}.gestes button{flex:1;height:52px;border-radius:14px;background:#efe9dc;padding:0 10px}
+.gestes #poser,.gestes #finir{flex:1.7;background:#1f5f86;color:#fff;font-weight:600;font-size:18px}
+#carte{position:fixed;inset:0;background:#14200ac7;display:grid;place-items:center;padding:12px;z-index:4}
+.feuille{background:var(--pan);border-radius:20px;padding:12px;width:min(100%,calc(100dvh - 160px),860px);min-width:min(100%,300px)}
+.feuille p{margin:10px 4px 2px;color:var(--mut);font-weight:400}
+.plan{position:relative;margin-top:10px}#grand{width:100%;aspect-ratio:1;display:block;border-radius:12px;cursor:pointer}
+#legendes span{position:absolute;transform:translate(-50%,-50%);color:#fff;font:400 14px/1.1 Marcellus,Georgia,serif;text-shadow:0 1px 4px #14200a,0 0 2px #14200a;pointer-events:none;width:min-content;min-width:5em;text-align:center}
+#legendes .ville{white-space:nowrap;min-width:0;transform:translate(-50%,-165%);background:#b3202a;border-radius:6px;padding:2px 7px 3px;text-shadow:none}
+@media(min-width:760px){.barre{grid-template-columns:150px 150px 1fr;width:660px}#passer{grid-column:auto;height:52px}#fiche{width:660px}#ouvrir{width:168px;height:168px;top:calc(max(16px,env(safe-area-inset-top)) + 78px)}.haut+*{z-index:1}}
+@media(min-width:1100px){#batir{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));height:68px}}
+@media(max-height:460px){.bas{justify-items:end}.barre{width:min(56%,520px)}#fiche{width:min(56%,520px)}#aide{display:none}#ouvrir{width:84px;height:84px}#choix canvas{height:44px}#annonce{inset:12% 0 auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#annonce.vu{animation-timing-function:steps(1)}}
 </style>
 </head>
@@ -65,16 +94,27 @@ button:disabled{opacity:.55;cursor:default}
   <button class="rond" id="centre" aria-label="Recentrer la vue"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="13" r="6"/><path d="M13 2v5M13 19v5M2 13h5M19 13h5"/></svg><span>Centrer</span></button>
   <button class="rond" id="heure" data-h="0"><svg viewBox="0 0 26 26"><g class="j"><circle cx="13" cy="13" r="5.6" fill="#f2a01e"/><path d="M13 1.5v4M13 20.500v4M1.500 13h4M20.500 13h4M4.900 4.900l2.800 2.800M18.300 18.300l2.800 2.800M4.900 21.100l2.800-2.800M18.300 7.700l2.800-2.800" stroke="#f2a01e" stroke-width="2.400" stroke-linecap="round"/></g><g class="s"><path d="M6 17a7 7 0 0 1 14 0z" fill="#e8662a"/><path d="M1.500 20.500h23M13 3v4M4 8l2.600 2.600M22 8l-2.600 2.600" stroke="#e8662a" stroke-width="2.400" stroke-linecap="round"/></g><g class="n"><path d="M21.500 16.500A9.500 9.500 0 1 1 11 4a7.600 7.600 0 0 0 10.500 12.500z" fill="#3d5a9c"/></g></svg><span>Jour</span></button>
 </header>
+<button id="ouvrir" aria-label="Ouvrir la grande carte"><canvas id="mini"></canvas><i id="vise"></i></button>
+<div id="noms" aria-hidden="true"></div>
+<div id="avis" role="status" hidden></div>
 <div id="annonce" aria-hidden="true"><b></b><span></span></div>
 <footer class="bas">
   <div id="aide">Glissez pour vous déplacer, pincez pour zoomer, touchez un bâtiment</div>
-  <section id="fiche" hidden aria-live="polite"><h2 id="nom"></h2><p id="texte"></p><button id="fermer" aria-label="Fermer">×</button></section>
+  <section id="fiche" hidden aria-live="polite"><h2 id="nom"></h2><p id="texte"></p><button id="demolir" hidden>Démolir</button><button id="fermer" aria-label="Fermer">×</button></section>
+  <button id="batir"><svg viewBox="0 0 34 34"><path d="M6 28L19 14" stroke="#c98a45" stroke-width="5" stroke-linecap="round"/><path d="M13 7l5-4 12 11-4 5-4-3-3 2-5-5 2-3z" fill="#e9edf0"/></svg>Construire</button>
   <div class="barre">
     <button class="civ" id="gaul" aria-pressed="true"><svg viewBox="0 0 30 30"><path d="M15 27C6 24 4 17 4 6c4 1 8 0 11-3 3 3 7 4 11 3 0 11-2 18-11 21z" fill="#2c7a47"/><path d="M15 15c0-3 4.500-4 5.500-1.200.8 2.400-1.800 3.600-2.800 2M15 15c2.600 1.500 1.200 5.900-1.700 5.300-2.500-.5-2.200-3.400-.4-3.500M15 15c-2.600 1.500-5.700-1.900-3.800-4.100 1.700-1.900 4-.2 3.200 1.400" fill="none" stroke="#f3d27a" stroke-width="1.900" stroke-linecap="round"/></svg>Gaulois</button>
     <button class="civ" id="rome" aria-pressed="false"><svg viewBox="0 0 30 30"><rect x="6" y="2.500" width="18" height="25" rx="4" fill="#b3202a"/><path d="M15 6v18M9.500 15h11" stroke="#f3c95a" stroke-width="1.800"/><circle cx="15" cy="15" r="3.400" fill="#f3c95a"/><path d="M9.500 8.500l3 3M20.500 8.500l-3 3M9.500 21.500l3-3M20.500 21.500l-3-3" stroke="#f3c95a" stroke-width="1.600" stroke-linecap="round"/></svg>Romains</button>
     <button id="passer">Passer à l’Antiquité</button>
   </div>
+  <section id="atelier" hidden aria-label="Construire">
+    <div class="titre"><p id="etat" aria-live="polite"></p><button id="termine">Terminé</button></div>
+    <div id="choix"></div>
+    <div class="gestes"><button id="annuler">Annuler</button><button id="tourner">Tourner</button><button id="poser">Poser</button><button id="finir" hidden>Finir le tracé</button></div>
+  </section>
 </footer>
+<section id="carte" hidden aria-label="Carte du monde"><div class="feuille"><div class="titre"><h2>Le monde</h2><button id="fermerCarte">Fermer</button></div><div class="plan"><canvas id="grand"></canvas><div id="legendes"></div></div><p>Quatre kilomètres de côté. Touchez un endroit pour y aller.</p></div></section>
+<canvas id="plan" hidden></canvas>
 <div id="charge"><svg viewBox="0 0 92 92"><path d="M18 78l56-12M18 66l56 12" stroke="#8a5a34" stroke-width="9" stroke-linecap="round"/><path d="M46 8c4 14 22 22 22 40a22 22 0 0 1-44 0c0-10 6-14 9-22 3 4 5 6 6 10 5-8 8-16 7-28z" fill="#ff8a2a"/><path d="M47 36c2 8 10 11 10 20a11 11 0 0 1-22 0c0-8 9-11 12-20z" fill="#ffd266"/></svg><strong>Premiers feux</strong><div id="etape">Le feu prend</div><div id="jauge"><div id="barre"></div></div></div>
 <script type="importmap">{"imports":{"three":"./js/three.min.js","three/addons/MapControls.js":"./js/three.min.js"}}</script>
 <script type="module" src="./js/main.js"></script>
