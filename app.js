@@ -7,7 +7,7 @@ function band(text, action, go, quit) { // bandeau en haut de l'écran
 const when = f => { if (ready()) return f(); const o = new MutationObserver(() => { if (ready()) { o.disconnect(); setTimeout(f, 2500); } }); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); };
 const install = async () => { if (!offer) return; const o = offer; offer = null; $('bandeau')?.remove(); o.prompt(); const { outcome } = await o.userChoice; $('installer').hidden = true; if (outcome !== 'accepted') localStorage.setItem(KEY, 'non'); };
 const b = document.createElement('button'); b.id = 'installer'; b.textContent = 'Installer le jeu sur cet appareil'; b.hidden = true; b.onclick = install; $('emporter').before(b); { const v = document.createElement('p'); v.id = 'version'; v.textContent = `Version du ${document.documentElement.dataset.version}`; $('neuve').after(v); }
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; b.hidden = false; if (!localStorage.getItem(KEY)) when(() => { if (offer && !$('bandeau')) band('Installez Premiers feux comme une application', 'Installer', install, () => localStorage.setItem(KEY, 'non')); }); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; b.hidden = false; if (!localStorage.getItem(KEY)) when(() => { if (offer && !$('bandeau')) band('Installez le jeu', 'Installer', install, () => localStorage.setItem(KEY, 'non')); }); });
 addEventListener('appinstalled', () => { b.hidden = true; $('bandeau')?.remove(); });
 if (ios && !seated && !localStorage.getItem(KEY)) when(() => band('Pour installer le jeu : Partager, puis « Sur l’écran d’accueil »', '', null, () => localStorage.setItem(KEY, 'non')));
 if ('serviceWorker' in navigator) (async () => {
