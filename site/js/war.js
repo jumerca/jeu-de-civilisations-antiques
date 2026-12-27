@@ -37,7 +37,7 @@ export class War {
   constructor(o) { Object.assign(this, o); this.crowd = new Crowd(this.scene, this.mat, 230); this.squads = []; this.camps = []; this.queue = []; this.shots = []; this.falls = []; this.raids = true; this.nextRaid = 300; this.t = 0; this.ids = 1; this.sel = new Set(); this.beat = 0; this.rings = []; }
   get age() { return ageOf(this.state()); }
   get mine() { return this.squads.filter(s => !s.foe); }
-  civOfCamp(c) { return CIVS.filter(k => k !== this.civ())[c.who % 2]; }
+  civOfCamp(c) { const L = CIVS.filter(k => k !== this.civ()); return L[c.who % L.length]; }
   barracks() { return this.placed().filter(b => b.id === 'caserne'); }
   room() { return Math.min(MAX, this.barracks().length * PER) - this.mine.length - this.queue.length; }
   links() { const L = [[[0, 27.5], [0, 53.5]]]; for (const r of this.roads()) if (r.g?.wet) L.push([r.a, r.b]); return L; }

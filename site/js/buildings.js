@@ -29,7 +29,7 @@ function woodpile(k, x, z, ry = 0) {
 function bush(k, x, z, r = 0.7, c = GREEN) {
   for (let i = 0; i < 4; i++) k.ball(x + k.rand(-r, r) * 0.6, r * k.rand(0.4, 0.75), z + k.rand(-r, r) * 0.6, r * k.rand(0.55, 0.8), c, { det: 0, jit: 0.14 });
 }
-function cypress(k, x, z, h = 5) {
+export function cypress(k, x, z, h = 5) {
   k.cyl(x, 0, z, 0.14, 0.18, 0.7, DARKW);
   for (let i = 0; i < 4; i++) k.cyl(x, 0.5 + i * h * 0.22, z, 0.62 - i * 0.17, 0.4 + 0.3 * Math.sin((i + 1) * 0.9), h * 0.26, CYP, { seg: 8, jit: 0.1 });
   k.cone(x, 0.5 + h * 0.86, z, 0.2, h * 0.2, CYP);

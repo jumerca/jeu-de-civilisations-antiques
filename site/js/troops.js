@@ -4,8 +4,10 @@ import { Kit } from './kit.js';
 import * as B from './buildings.js';
 import * as E from './egypt.js';
 import * as M from './later.js';
+import * as G from './greek.js';
+import * as P from './persia.js';
 import { parts, LOOK, horse } from './people.js';
-import { CIVS, ageOf, civOf, stateOf } from './ages.js';
+import { ageOf, civOf, kin, stateOf } from './ages.js';
 
 export const KINDS = ['pied', 'tir', 'monte'], BEATS = { pied: 'monte', tir: 'pied', monte: 'tir' };
 const NAMES = {
@@ -13,6 +15,8 @@ const NAMES = {
   gaul: [, ['Guerriers', 'Archers', 'Cavaliers'], ['Hommes d’armes', 'Archers', 'Chevaliers'], ['Piquiers', 'Arquebusiers', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Cuirassiers'], ['Fantassins', 'Artilleurs', 'Blindés']],
   rome: [, ['Légionnaires', 'Archers', 'Cavaliers'], ['Hommes d’armes', 'Arbalétriers', 'Chevaliers'], ['Piquiers', 'Arquebusiers', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
   egypt: [, ['Lanciers', 'Archers', 'Chars'], ['Lanciers', 'Archers', 'Mamelouks'], ['Piquiers', 'Janissaires', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
+  greek: [, ['Hoplites', 'Archers', 'Cavaliers'], ['Hommes d’armes', 'Archers', 'Cataphractaires'], ['Piquiers', 'Arquebusiers', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
+  persia: [, ['Immortels', 'Archers', 'Cavaliers'], ['Lanciers', 'Archers', 'Cavaliers'], ['Piquiers', 'Mousquetaires', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
 };
 export const kindsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : KINDS);
 export const troopName = (s, kind) => (s === 'pre' ? NAMES.pre[0] : NAMES[civOf(s)][ageOf(s)])[KINDS.indexOf(kind)];
@@ -22,21 +26,22 @@ export function stat(kind, a) {
   if (kind === 'tir') return a > 3 ? { n: 3, hp: 85, d: 4.6, r: 46, v: 8.5, gap: 5.2, cols: 3, gun: 1 } : { n: 10, hp: 85, d: 4.4, r: 31, v: 9, gap: 1.9, cols: 5 };
   return a > 4 ? { n: 3, hp: 115, d: 6, r: 27, v: 14, gap: 6.4, cols: 3, tank: 1 } : { n: 6, hp: 105, d: 6, r: 4.6, v: 15, gap: 3.6, cols: 3, horse: 1 };
 }
-export const TEAM = { gaul: '#2b4f9e', rome: '#a8262a', egypt: '#1f7d74' };
-const FELT = { gaul: '#5f7048', rome: '#5a664f', egypt: '#b8a070' };
+export const TEAM = { gaul: '#2b4f9e', rome: '#a8262a', egypt: '#1f7d74', greek: '#3f9ad8', persia: '#7a2f7a' };
+const FELT = { gaul: '#5f7048', rome: '#5a664f', egypt: '#b8a070', greek: '#76805a', persia: '#a8895a' };
 
 /* ---------- tenues ---------- */
 const kits = {};
 export function outfit(civ, a, kind, foe) {
-  const key = [civ, a, kind, foe ? 1 : 0].join(); if (kits[key]) return kits[key]; const L = LOOK[a ? stateOf(civ, a) : 'pre'], e = civ === 'egypt', o = { skin: L.skin, hair: L.hair, tunic: a ? TEAM[civ] : foe ? '#5b5f66' : '#9c6b41', leg: L.leg[0], sleeve: a !== 1 || civ === 'gaul', cape: '#8a5a38', items: [], a, kind, civ }, I = o.items;
+  const key = [civ, a, kind, foe ? 1 : 0].join(); if (kits[key]) return kits[key]; const L = LOOK[a ? stateOf(civ, a) : 'pre'], e = kin(civ) === 'egypt', o = { skin: L.skin, hair: L.hair, tunic: a ? TEAM[civ] : foe ? '#5b5f66' : '#9c6b41', leg: L.leg[0], sleeve: a !== 1 || civ === 'gaul' || civ === 'persia', cape: '#8a5a38', items: [], a, kind, civ }, I = o.items;
   if (!a) { o.cape = foe ? '#3c4550' : '#8a5a38'; I.push('cape', 'beard', kind === 'tir' ? 'spear' : 'club'); }
   else if (a === 1) {
     o.cape = TEAM[civ]; if (civ === 'gaul') { o.leg = '#8a6038'; I.push('beard'); if (kind !== 'tir') I.push('helmG'); if (kind === 'pied') I.push('ovalShield', 'sword'); if (kind === 'monte') I.push('cape', 'lance'); }
     if (civ === 'rome') { if (kind !== 'tir') I.push('helmR', 'armor'); if (kind === 'pied') I.push('scutum', 'sword', 'cape'); if (kind === 'monte') I.push('cape', 'lance'); }
-    if (e) { o.bare = 1; I.push('pagne', 'nemes'); if (kind === 'pied') I.push('ovalShield', 'spear'); } if (kind === 'tir' || (e && kind === 'monte')) I.push('bow');
+    if (civ === 'greek') { if (kind !== 'tir') I.push('helmC', 'cape'); if (kind === 'pied') I.push('aspis', 'spear'); if (kind === 'monte') I.push('lance'); } if (civ === 'persia') { I.push('tiara', 'beard'); if (kind !== 'monte') I.push('robe'); if (kind === 'pied') I.push('ovalShield', 'spear'); if (kind === 'monte') I.push('cape', 'lance'); }
+    if (civ === 'egypt') { o.bare = 1; I.push('pagne', 'nemes'); if (kind === 'pied') I.push('ovalShield', 'spear'); } if (kind === 'tir' || (civ === 'egypt' && kind === 'monte')) I.push('bow');
   } else if (a === 2) { I.push(e && kind !== 'pied' ? 'turban' : 'helmS'); if (kind !== 'tir') I.push('armor'); if (kind === 'pied') I.push('ovalShield', e ? 'spear' : 'sword'); if (kind === 'tir') I.push(civ === 'rome' ? 'xbow' : 'bow'); if (kind === 'monte') { o.cape = TEAM[civ]; I.push('cape', e ? 'sword' : 'lance'); } }
   else if (a === 3) { I.push(kind === 'tir' ? (e ? 'turban' : 'cap') : e && kind === 'monte' ? 'turban' : 'helmS'); if (kind !== 'tir') I.push('armor'); I.push(kind === 'pied' ? 'pike' : kind === 'tir' ? 'gun' : 'sword'); o.leg = '#e8dcc0'; }
-  else if (a === 4) { I.push('cap'); o.cap = e ? '#b3262a' : TEAM[civ]; o.leg = civ === 'gaul' ? '#b03030' : civ === 'rome' ? '#5a6470' : '#e8dcc0'; I.push(kind === 'pied' ? 'gun' : kind === 'monte' ? (civ === 'gaul' ? 'sword' : 'lance') : 'rod'); if (kind === 'monte' && civ === 'gaul') I.push('armor'); }
+  else if (a === 4) { I.push('cap'); o.cap = civ === 'egypt' ? '#b3262a' : civ === 'persia' ? '#2a2c32' : TEAM[civ]; o.leg = civ === 'gaul' ? '#b03030' : kin(civ) === 'rome' ? '#5a6470' : '#e8dcc0'; I.push(kind === 'pied' ? 'gun' : kind === 'monte' ? (civ === 'gaul' ? 'sword' : 'lance') : 'rod'); if (kind === 'monte' && civ === 'gaul') I.push('armor'); }
   else { o.tunic = o.leg = FELT[civ]; o.helm = TEAM[civ]; I.push('helm5'); if (kind === 'pied') I.push('gun'); }
   o.shield = foe && !a ? '#3c4550' : TEAM[civ] || '#8a5a38'; return (kits[key] = o);
 }
@@ -76,12 +81,12 @@ export class Crowd {
     const S = 1.32 * (0.95 + (i * 37 % 10) * 0.01), w = t * 9 + i * 1.7, sk = O.skin[i % O.skin.length], ha = O.hair[(i * 3) % O.hair.length], I = O.items; let la = 0, lb = 0, aa = -0.12, ab = -0.12, bob = 0, lean = 0;
     const heavy = I.includes('pike') || I.includes('spear') || I.includes('lance'), shoot = I.includes('gun') || I.includes('xbow'); let tilt = 0.06, push = 0;
     if (ride) { la = lb = -1.15; aa = ab = -0.75; if (pose === 1) bob = Math.abs(Math.sin(w * 0.7)) * 0.08; } else if (pose === 1) { la = Math.sin(w) * 0.75; lb = -la; aa = -la * 0.7; ab = la * 0.7; bob = Math.abs(Math.cos(w)) * 0.07; lean = 0.12; } else bob = Math.sin(t * 1.8 + i) * 0.012;
-    if (heavy) { aa = -0.8; tilt = pose === 1 ? 0.25 : 0.05; } if (I.includes('ovalShield') || I.includes('scutum')) ab = -0.85;
+    if (heavy) { aa = -0.8; tilt = pose === 1 ? 0.25 : 0.05; } if (I.includes('ovalShield') || I.includes('scutum') || I.includes('aspis')) ab = -0.85;
     if (pose === 2) { const s = Math.sin(t * 6.5 + i * 2.1); if (!ride) { la = 0.35; lb = -0.4; lean = 0.12 + s * 0.08; } if (heavy) { tilt = 1.36; push = 0.25 + s * 0.35; aa = -1 - s * 0.3; } else aa = -1.55 - s * 1.05; }
     if (pose === 3) { if (I.includes('bow')) { ab = -1.5; aa = -1.35 - Math.max(0, Math.sin(t * 2.8 + i)) * 0.25; } else if (I.includes('spear')) { aa = -2.5 + Math.max(0, Math.sin(t * 2.8 + i)) * 1.5; tilt = 1.2; } else aa = ab = -1.35; if (!ride) { la = 0.2; lb = -0.25; } } else if (shoot && !ride) { aa = ab = -1.05; }
     const d = Math.min(1, fall * 1.7); this.at(x, y + (0.9 + bob) * S * (1 - d) + 0.3 * d, z, ry, lean - d * 1.45, 0, S); const P = (n, c, ...a) => this.put(n, c, ...a), tu = O.bare ? sk : O.tunic;
     P('leg', O.bare ? sk : O.leg, -0.12, 0, 0, la, ride ? -0.45 : 0); P('leg', O.bare ? sk : O.leg, 0.12, 0, 0, lb, ride ? 0.45 : 0); P('body', tu); P('head', sk); P('hair', ha); P('arm', O.sleeve && !O.bare ? tu : sk, -0.31, 0.62, 0, ab, -0.1); P('arm', O.sleeve && !O.bare ? tu : sk, 0.31, 0.62, 0, aa, 0.1); P('hand', sk, -0.31, 0.62, 0, ab, -0.1); P('hand', sk, 0.31, 0.62, 0, aa, 0.1);
-    for (const n of I) { switch (n) { case 'cape': P(n, O.cape, 0, 0, 0, pose === 1 ? 0.3 + Math.sin(w * 2) * 0.08 : 0.05); break; case 'ovalShield': P(n, O.shield, -0.36, 0.68, 0.24); break; case 'scutum': P(n, '#ffffff', -0.36, 0.62, 0.28); break; case 'sword': case 'club': P(n, '#ffffff', 0.31, 0.62, 0, aa, 0.1); break; case 'bow': P(n, '#ffffff', -0.31, 0.62, 0, ab, -0.1); break; case 'gun': case 'xbow': P(n, '#ffffff', 0.1, 0.52, 0.3, pose === 3 ? 0 : -0.7); break; case 'spear': case 'pike': case 'lance': case 'rod': P(n, n === 'lance' ? O.tunic : '#ffffff', 0.4, 0.42, 0.28 + push, tilt); break; case 'beard': P(n, ha); break; case 'cap': P(n, O.cap || O.tunic); break; case 'helm5': P(n, O.helm); break; case 'turban': P(n, '#fbf4e2'); break; case 'pagne': P(n, '#fbf4e2'); break; default: P(n, '#ffffff'); } }
+    for (const n of I) { switch (n) { case 'cape': P(n, O.cape, 0, 0, 0, pose === 1 ? 0.3 + Math.sin(w * 2) * 0.08 : 0.05); break; case 'ovalShield': P(n, O.shield, -0.36, 0.68, 0.24); break; case 'aspis': P(n, '#ffffff', -0.36, 0.68, 0.24); break; case 'robe': P(n, O.tunic); break; case 'scutum': P(n, '#ffffff', -0.36, 0.62, 0.28); break; case 'sword': case 'club': P(n, '#ffffff', 0.31, 0.62, 0, aa, 0.1); break; case 'bow': P(n, '#ffffff', -0.31, 0.62, 0, ab, -0.1); break; case 'gun': case 'xbow': P(n, '#ffffff', 0.1, 0.52, 0.3, pose === 3 ? 0 : -0.7); break; case 'spear': case 'pike': case 'lance': case 'rod': P(n, n === 'lance' ? O.tunic : '#ffffff', 0.4, 0.42, 0.28 + push, tilt); break; case 'beard': P(n, ha); break; case 'cap': P(n, O.cap || O.tunic); break; case 'helm5': P(n, O.helm); break; case 'turban': P(n, '#fbf4e2'); break; case 'pagne': P(n, '#fbf4e2'); break; default: P(n, '#ffffff'); } }
   }
   // un membre d'escouade, monture ou engin compris
   unit(O, i, x, y, z, ry, pose, t, fall, pitch = 0) {
@@ -102,20 +107,21 @@ const target = (k, x, z, ry = 0) => { k.push(x, 0, z, ry); for (const s of [-1, 
 const dummy = (k, x, z, c) => k.beam([x, 0, z], [x, 1.5, z], 0.09, WD).beam([x - 0.65, 1.35, z], [x + 0.65, 1.35, z], 0.07, WD).cyl(x, 0.75, z, 0.32, 0.27, 0.8, c, { seg: 8 }).ball(x, 1.85, z, 0.26, '#e6cf96', { det: 1 });
 const rack = (k, x, z, n = 6) => { k.beam([x - 1.3, 0, z], [x - 1.3, 1.3, z], 0.07, WD).beam([x + 1.3, 0, z], [x + 1.3, 1.3, z], 0.07, WD).beam([x - 1.4, 1.2, z], [x + 1.4, 1.2, z], 0.06, WD); for (let i = 0; i < n; i++) { const X = x - 1.1 + i * 2.2 / (n - 1); k.beam([X, 0, z + 0.4], [X, 2.4, z - 0.15], 0.035, '#8a6038').cone(X, 2.35, z - 0.14, 0.07, 0.34, '#c4c9d0', { seg: 4 }); } };
 export function barracks(k, civ, a) {
-  const c = civ && M.C[civ], t = TEAM[civ];
+  const c = civ && M.C[civ], t = TEAM[civ], b = civ && kin(civ);
   if (!a) { k.push(-3.6, 0, -2.2); B.hideTent(k, 0.95); k.pop(); k.push(3.4, 0, -2.4); B.hideTent(k, 0.85); k.pop(); rack(k, 0, -3.4, 6); dummy(k, 3.6, 2.8, '#b98754'); k.push(-0.6, 0, 1.6); B.campfire(k, 0, 0, 0.8); k.pop(); target(k, -4.4, 2.8, 0.6); return; }
   const ban = (x, z, h = 5.4) => B.banner(k, x, z, h, t, '#e4b83e');
   if (a === 1) {
     if (civ === 'gaul') { k.push(0, 0, -2.6); B.gaulHouse(k, 11.4, 5.4, 0); k.pop(); for (const s of [-1, 1]) B.shield(k, s * 2.6, 1.5, 0.35, s > 0 ? '#b43a2a' : '#2f6f9f'); }
+    else if (civ === 'greek') G.barrack(k); else if (civ === 'persia') P.barrack(k);
     else if (civ === 'rome') M.bld(k, { z: -2.8, w: 12.6, d: 5, h: 2.9, fl: 1, fh: 2.3, wall: '#f3e2bd', base: '#b8452f', trim: '#f4ead2', roof: 'tiles', rh: 1.5, n: 6, nd: 2, win: { w: 0.6, h: 0.9, arch: 1, frame: '#f4ead2' }, dw: 1.7, dh: 2.1 });
     else { E.bat(k, 0, -0.3, -2.8, 13, 4.6, 5.4, 0.35, '#c99a68'); k.box(0, 4.2, -2.8, 12.4, 0.35, 4.8, '#f0dcae').box(0, 3.5, -2.8, 12.5, 0.2, 4.95, '#b8442e').box(0, 0, -0.2, 2.6, 3.1, 0.6, '#f0dcae').box(0, 0, 0.14, 1.5, 2.4, 0.1, '#5a3a24'); for (const s of [-1, 1]) for (const x of [2.8, 4.7]) k.box(s * x, 1.8, -0.24, 0.6, 0.9, 0.14, '#5a3a24'); }
     ban(-2, 0.5); ban(2, 0.5);
   } else if (a < 4) {
-    const st = civ === 'rome' ? '#c99a68' : c.stone, top = M.bld(k, { z: -2.8, w: 12, d: 5, h: 3.2, fl: a - 1, fh: 2.6, wall: a === 2 ? st : c.wall[0], base: st, trim: a === 2 ? c.stone2 : '#f4ead2', roof: 'flat', n: 5, nd: 2, win: { w: 0.55, h: 1.2, arch: civ !== 'gaul', frame: '#f4ead2' }, dw: 1.9, dh: 2.3 });
-    if (a === 2) { k.push(0, 0, -2.8); M.merlons(k, top + 0.1, 12.4, 5.4, st, civ === 'rome'); k.pop(); } else if (civ === 'egypt') M.dome(k, 0, top + 0.2, -2.8, 1.7, '#a9b6bd', { drum: 0.6, wall: '#fbf0d6' }); else { k.push(0, top, -2.8).tiles(0, 0.1, 0, 12, 5, 1.7, civ === 'gaul' ? '#5b7089' : '#cf5f38', { over: 0.4, end: 0.5 }).gable(0, 0.1, 0, 12, 1.65, 5, c.wall[0]).pop(); }
+    const st = civ === 'rome' ? '#c99a68' : c.stone,  top = M.bld(k, { z: -2.8, w: 12, d: 5, h: 3.2, fl: a - 1, fh: 2.6, wall: a === 2 ? st : c.wall[0], base: st, trim: a === 2 ? c.stone2 : '#f4ead2', roof: 'flat', n: 5, nd: 2, win: { w: 0.55, h: 1.2, arch: civ !== 'gaul', frame: '#f4ead2' }, dw: 1.9, dh: 2.3 });
+    if (a === 2) { k.push(0, 0, -2.8); M.merlons(k, top + 0.1, 12.4, 5.4, st, civ === 'rome'); k.pop(); } else if (b === 'egypt') M.dome(k, 0, top + 0.2, -2.8, 1.7, civ === 'persia' ? '#1f9fa8' : '#a9b6bd', { drum: 0.6, wall: '#fbf0d6' }); else { k.push(0, top, -2.8).tiles(0, 0.1, 0, 12, 5, 1.7, civ === 'gaul' ? '#5b7089' : '#cf5f38', { over: 0.4, end: 0.5 }).gable(0, 0.1, 0, 12, 1.65, 5, c.wall[0]).pop(); }
     for (const x of [-3.6, 3.6]) k.quad([x - 0.6, 3, -0.22], [x + 0.6, 3, -0.22], [x + 0.6, 5.2, -0.22], [x - 0.6, 5.2, -0.22], t).ball(x, 4.2, -0.2, 0.24, '#e4b83e', { sz: 0.3 }); ban(-1.8, 0.4); ban(1.8, 0.4);
   } else if (a === 4) {
-    M.bld(k, { z: -2.8, w: 13, d: 5, h: 3.2, fl: 2, fh: 2.6, wall: civ === 'gaul' ? '#e9d3b0' : c.wall[0], base: '#d9cbb0', trim: '#fffaf0', roof: civ === 'egypt' ? 'flat' : civ === 'rome' ? 'hip' : 'mansard', rh: 1.7, rc: civ === 'rome' ? '#cf5f38' : '#8494a5', n: 7, nd: 2, win: { w: 0.7, h: 1.4, frame: '#fffaf0', arch: civ === 'egypt' }, dw: 2.2, dh: 2.6 }); k.beam([5.4, 0, 1.6], [5.4, 9, 1.6], 0.07, '#e8e0cc'); M.flag(k, 5.4, 8.9, 1.6, civ);
+    M.bld(k, { z: -2.8, w: 13, d: 5, h: 3.2, fl: 2, fh: 2.6, wall: civ === 'gaul' ? '#e9d3b0' : c.wall[0], base: '#d9cbb0', trim: '#fffaf0', roof: b === 'egypt' ? 'flat' : b === 'rome' ? 'hip' : 'mansard', rh: 1.7, rc: b === 'rome' ? '#cf5f38' : '#8494a5', n: 7, nd: 2, win: { w: 0.7, h: 1.4, frame: '#fffaf0', arch: b === 'egypt' }, dw: 2.2, dh: 2.6 }); k.beam([5.4, 0, 1.6], [5.4, 9, 1.6], 0.07, '#e8e0cc'); M.flag(k, 5.4, 8.9, 1.6, civ);
     k.push(0, 0, 2.6, 0.5, 1).cyl(0.72, 0.72, 0, 0.72, 0.72, 0.12, '#7a5230', { rz: -1.571, seg: 14 }).cyl(-0.72, 0.72, 0, 0.72, 0.72, 0.12, '#7a5230', { rz: 1.571, seg: 14 }).beam([0, 0.75, 0.1], [0, 0.12, -2], 0.13, '#5f7a4f').beam([0, 0.85, -0.7], [0, 1.2, 1.7], 0.21, '#b98a3a', { r2: 0.15, seg: 10 }).pop();
   } else {
     const f = FELT[civ]; k.box(0, -0.3, 0, 14.6, 0.4, 12, '#6b7076').box(-2.4, 0, -3, 8.4, 4.6, 4.6, '#dedad2').box(-2.4, 4.6, -3, 8.8, 0.3, 5, f); for (let i = 0; i < 5; i++) for (const y of [1, 3]) k.box(-5.6 + i * 1.6, y, -0.68, 1, 1, 0.1, '#5f8296').box(-5.6 + i * 1.6, y, -5.32, 1, 1, 0.1, '#5f8296'); k.box(4.4, 0, -3, 4.8, 3.8, 5, f).box(4.4, 0, -0.46, 3.8, 3, 0.14, '#3a4048'); for (let i = 0; i < 5; i++) k.box(4.4, 0.4 + i * 0.55, -0.4, 3.7, 0.07, 0.1, '#8c9094'); k.beam([-5.4, 4.8, -4.2], [-5.4, 9.6, -4.2], 0.08, '#c4c9d0').ball(-5.4, 9.7, -4.2, 0.16, '#e8402a', { glow: 1.6, det: 0 }).beam([-6.6, 0, 1.8], [-6.6, 7.4, 1.8], 0.07, '#e8ecee'); M.flag(k, -6.6, 7.3, 1.8, civ);
@@ -127,7 +133,8 @@ const DEF = ['Camp des chasseurs', 'Caserne', 'Salle d’armes', 'Caserne', 'Cas
 export const barracksDef = (civ, a) => [k => barracks(k, civ, a), DEF[a], 'On y forme les escouades et on y soigne les blessés.'];
 
 /* ---------- camps rivaux : l'entrée regarde vers +z ---------- */
-const ADJ = { gaul: ['gaulois', 'français'], rome: ['romain', 'italien'], egypt: ['égyptien', 'égyptien'] };
+const ADJ = { gaul: ['gaulois', 'français'], rome: ['romain', 'italien'], egypt: ['égyptien', 'égyptien'], greek: ['grec', 'grec'], persia: ['perse', 'perse'] };
+const FORT = { gaul: [B.palisade, B.woodTower], rome: [B.rampart, B.stoneTower], egypt: [E.egWall, E.egTower], greek: [G.wall, G.tower], persia: [P.wall, P.tower] };
 export const campName = (civ, a, i) => (a ? `${['', 'Camp', 'Fort', 'Fort', 'Fort', 'Camp'][a]} ${ADJ[civ][a > 1 ? 1 : 0]}` : ['Clan du Loup', 'Clan de l’Ours'][i % 2]);
 const canvas = (k, x, z, ry, c, s = 1) => { k.push(x, 0, z, ry, s); for (const q of [-1, 1]) k.quad([-1.9, 0, q * 1.5], [1.9, 0, q * 1.5], [1.9, 2.3, 0], [-1.9, 2.3, 0], c, { jit: 0.04 }).quad([1.9, 0, q * 1.5], [-1.9, 0, q * 1.5], [-1.9, 2.3, 0], [1.9, 2.3, 0], c, { jit: 0.04 }); k.tri([1.9, 0, -1.5], [1.9, 0, 1.5], [1.9, 2.3, 0], c).tri([-1.9, 0, 1.5], [-1.9, 0, -1.5], [-1.9, 2.3, 0], c).tri([1.92, 0, -0.5], [1.92, 0, 0.5], [1.92, 1.6, 0], '#4a3a2a').beam([-2.2, 2.3, 0], [2.2, 2.3, 0], 0.07, WD); k.pop(); };
 export const CAMP = { R: 16.5, pad: 18.5 };
@@ -135,7 +142,7 @@ export function camp(k, civ, a, lvl, mine) {
   const R = CAMP.R, n = 20, t = a ? TEAM[civ] : mine ? '#b5703a' : '#3c4550', P = i => { const q = Math.PI / 2 + 0.3 + i / n * (Math.PI * 2 - 0.6); return [Math.cos(q) * R, Math.sin(q) * R]; };
   if (!a) for (let i = 0; i <= 52; i++) { const q = Math.PI / 2 + 0.28 + i / 52 * (Math.PI * 2 - 0.56), x = Math.cos(q), z = Math.sin(q); k.beam([x * R, -0.3, z * R], [x * (R + 1.1), 2.5 + k.rand(-0.3, 0.4), z * (R + 1.1)], 0.16, k.pick(['#8a5a34', '#7a5230', '#94683f']), { r2: 0.03 }); if (i % 4 === 0) k.rock(x * (R - 0.7), 0.2, z * (R - 0.7), 0.7, '#a39c92'); }
   else if (a === 5) { for (let i = 0; i < n; i++) { const [x, z] = P(i), [u, v] = P(i + 1), L = Math.hypot(u - x, v - z); k.push((x + u) / 2, 0, (z + v) / 2, -Math.atan2(v - z, u - x)).box(0, -0.4, 0, L - 0.1, 2.7, 0.35, '#cfcabd', { jit: 0.04 }).box(0, -0.4, 0, L - 0.1, 0.8, 0.9, '#bdb7a8').pop(); if (i % 5 === 0) M.lamp(k, x * 0.95, z * 0.95, 4.2, 1); } for (const s of [-1, 1]) { k.push(s * 6.4, 0, 15.4); for (let j = 0; j < 3; j++) for (let i = 0; i < 6 - j; i++) k.ball(-1.6 + i * 0.62 + j * 0.3, 0.2 + j * 0.34, 0, 0.36, '#c9b48a', { det: 0, sy: 0.6 }); k.pop(); } }
-  else { const step = 5; for (let i = 0; i < n; i += step) { const pts = []; for (let j = 0; j <= step; j++) pts.push(P(i + j)); if (a === 1) { (civ === 'gaul' ? B.palisade : civ === 'rome' ? B.rampart : E.egWall)(k, pts); const e = pts[0]; k.push(e[0], 0, e[1], 0, 0.85); (civ === 'gaul' ? B.woodTower : civ === 'rome' ? B.stoneTower : E.egTower)(k); k.pop(); } else { k.st.push(k.m.clone()); k.m.multiply(new T.Matrix4().makeScale(1, 0.72, 1)); M.wall(k, civ, Math.min(3, a), pts, [0, 0], true); k.pop(); } } }
+  else { const step = 5; for (let i = 0; i < n; i += step) { const pts = []; for (let j = 0; j <= step; j++) pts.push(P(i + j)); if (a === 1) { FORT[civ][0](k, pts); const e = pts[0]; k.push(e[0], 0, e[1], 0, 0.85); FORT[civ][1](k); k.pop(); } else { k.st.push(k.m.clone()); k.m.multiply(new T.Matrix4().makeScale(1, 0.72, 1)); M.wall(k, civ, Math.min(3, a), pts, [0, 0], true); k.pop(); } } }
   // au fond, le quartier du chef ; devant, les tentes
   k.push(0, 0, -6.4, 0, 0.92); if (a) barracks(k, civ, a); else B.boneHut(k); k.pop();
   const cv = a === 5 ? FELT[civ] : a === 4 ? '#f2ead8' : t, spots = [[-9, 2.6, 0], [9, 2.6, Math.PI], [-9.4, 7, 0.2], [9.4, 7, Math.PI - 0.2]]; spots.slice(0, 2 + Math.min(2, lvl)).forEach(([x, z, r]) => { if (a) canvas(k, x, z, r, cv, 1.1); else { k.push(x, 0, z, r); B.hideTent(k, 0.8); k.pop(); } });
