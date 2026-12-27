@@ -29,6 +29,7 @@ En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte
 - `buildings.js`, `later.js` et un fichier par peuple : dessin des bâtiments
 - `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux
 - `eco.js`, `war.js`, `troops.js`, `front.js` : ressources et combats
+- `empires.js` : empires rivaux (ville, époques, armées, vagues d'attaque)
 - `three.min.js` : Three.js réuni en un fichier (source : `vendor.js`)
 
 ## Tests
@@ -39,6 +40,8 @@ Les fichiers `.mjs` jouent des parties dans Chromium avec Playwright (à install
 node h1.mjs 9010 parcours # accueil et création de partie (aussi : suite, egypt, japan, india, large)
 node c1.mjs 9011          # les six territoires : dix camps partout, village intact
 node s1.mjs 9000 suite    # synchronisation entre deux appareils
+node r1.mjs 9020 assaut   # empires rivaux (aussi : naissance, terres, chute, defense, merveille, reprise)
+node r2.mjs 9021          # créer une partie avec trois rivaux
 bash reg.sh f2 f3 w1      # plusieurs tests à la fois
 node d1.mjs 9001 1        # équilibre des combats entre peuples, époque 1
 node f2.mjs 9002 viking   # durée d'une partie automatique
@@ -49,3 +52,7 @@ node f2.mjs 9002 viking   # durée d'une partie automatique
 ## Accueil, territoires, difficulté
 
 `site/js/home.js` : accueil, création, parties gardées (12 au plus, sur l’appareil). `site/js/rules.js` : une table par difficulté, lue par les règles et par les textes. `LANDS` et `setLand` dans `site/js/world.js` : six territoires et 100 reliefs ; le relief 0 du Grand Pays est la carte d’origine, à ne pas modifier (anciennes parties). L’adresse `#jouer` entre directement en jeu.
+
+## Empires rivaux, victoire et défaite
+
+`site/js/empires.js` : zéro à trois rivaux, choisis à la création (`w.e` dans la sauvegarde ; absent dans les anciennes parties, qui restent sans rival). Trêve, rythme des vagues, vitesse et taille des armées sont dans la table de `rules.js`. Dans `main.js`, `destiny` décide de l'issue : toutes les capitales prises, ou une merveille debout dix minutes à la dernière époque ; défaite si le centre de la cité tombe. Avant chaque vague, la partie est gardée dans `premiers-feux-avant` pour pouvoir reprendre.
