@@ -16,11 +16,36 @@ const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 0.28 + 
 
 /* ---------- géographie : un carré de 4 km de côté, le village de départ au centre ---------- */
 export const HALF = 2048;
-export const riverZ = x => { const a = Math.abs(x), k = smooth(160, 620, a); return 38 + 5.5 * Math.sin(x * 0.03 + 0.5) + 14 * smooth(50, 170, a) * Math.sin(x * 0.017) + (k ? k * (170 * Math.sin(x * 0.0031 + 0.4) + 55 * Math.sin(x * 0.0079 + 1)) : 0); };
-const northX = z => 660 + 100 * Math.sin(z * 0.0056) + 36 * Math.sin(z * 0.017), southX = z => -830 + 130 * Math.sin(z * 0.0047 + 2) + 34 * Math.sin(z * 0.015);
-const LAKES = [[-540, -640, 200, 125], [470, 800, 150, 105], [-1380, 420, 170, 230], [1010, -900, 120, 90]];
-export const PLACES = [['Montagnes du Nord', 60, -1690], ['Grand lac', -540, -640], ['Lac du Sud', 470, 800], ['Lac de l’Ouest', -1380, 420], ['La mer', 1800, 620], ['Monts du Couchant', -1810, -640], ['Grandes plaines', -250, 1330]];
-const coast = z => 1490 + 190 * Math.sin(z * 0.0021 + 1) + 70 * Math.sin(z * 0.0073);
+// six territoires ; le premier, relief 0, est la carte d'origine. Autour du village (130 m), le sol est toujours le même.
+export const LANDS = {
+  pays: { name: 'Le Grand Pays', level: 'Accessible', text: 'Un peu de tout : forêts, collines, lacs, montagnes au nord et la mer à l’est.', good: ['Équilibré', 'Accès à la mer'], bad: [], reach: 1 },
+  plaines: { name: 'Les Plaines', level: 'Accessible', text: 'De la place partout pour bâtir et de grands champs, mais peu de forêts et peu de pierre.', good: ['Terrain plat', 'Trajets faciles'], bad: ['Bois rare', 'Pierre rare'], reach: 1 },
+  lacs: { name: 'Les Mille Lacs', level: 'Intermédiaire', text: 'Des lacs et des forêts épaisses. Il faut contourner l’eau ou lancer des ponts.', good: ['Bois abondant', 'Terres humides'], bad: ['Terrain morcelé'], reach: 1 },
+  cote: { name: 'La Côte', level: 'Intermédiaire', text: 'La mer borde tout le sud. Les collines montent vers les montagnes du nord.', good: ['Longue côte', 'Pierre en hauteur'], bad: ['Peu de place au sud'], reach: 0.9 },
+  ile: { name: 'La Grande Île', level: 'Exigeant', text: 'La mer de tous côtés, une montagne au milieu des terres et des rivaux tout proches.', good: ['Mer partout'], bad: ['Place limitée', 'Rivaux proches'], reach: 0.76 },
+  montagnes: { name: 'Les Hautes Vallées', level: 'Exigeant', text: 'Des vallées étroites entre de hauts sommets. La pierre abonde, le terrain plat se mérite.', good: ['Pierre abondante'], bad: ['Peu de terrain plat', 'Rivaux proches'], reach: 0.72 },
+};
+export const geo = { id: 'pays', seed: 0, reach: 1 }; let ph = [0, 0, 0, 0, 0, 0], ox = 0, oz = 0, plain = true;
+export const riverZ = x => { const a = Math.abs(x), k = smooth(160, 620, a); return 38 + 5.5 * Math.sin(x * 0.03 + 0.5) + 14 * smooth(50, 170, a) * Math.sin(x * 0.017) + (k ? k * (170 * Math.sin(x * 0.0031 + 0.4 + ph[0]) + 55 * Math.sin(x * 0.0079 + 1 + ph[1])) : 0); };
+const northX = z => 660 + 100 * Math.sin(z * 0.0056 + ph[2]) + 36 * Math.sin(z * 0.017), southX = z => -830 + 130 * Math.sin(z * 0.0047 + 2 + ph[3]) + 34 * Math.sin(z * 0.015);
+const LAKES0 = [[-540, -640, 200, 125], [470, 800, 150, 105], [-1380, 420, 170, 230], [1010, -900, 120, 90]];
+const PLACES0 = [['Montagnes du Nord', 60, -1690], ['Grand lac', -540, -640], ['Lac du Sud', 470, 800], ['Lac de l’Ouest', -1380, 420], ['La mer', 1800, 620], ['Monts du Couchant', -1810, -640], ['Grandes plaines', -250, 1330]];
+const coast = z => 1490 + 190 * Math.sin(z * 0.0021 + 1 + ph[4]) + 70 * Math.sin(z * 0.0073 + ph[5]), south = x => 860 + 120 * Math.sin(x * 0.0026 + 2 + ph[4]) + 50 * Math.sin(x * 0.0083 + ph[5]);
+const isle = (x, z) => { const a = Math.atan2(z, x); return 1450 + 130 * Math.sin(a * 2 + ph[4]) + 80 * Math.sin(a * 5 + 1 + ph[5]) + (noise((x + ox) * 0.0036 + 9, (z + oz) * 0.0036) - 0.5) * 420 - Math.hypot(x, z); }, peak = () => [-560 + 90 * Math.sin(ph[2]), -620 + 90 * Math.sin(ph[3])];
+let LAKES = LAKES0; export const PLACES = [...PLACES0];
+export function setLand(id, seed = 0) { // vrai si la carte a changé
+  if (!Object.hasOwn(LANDS, id)) id = 'pays'; seed = Math.min(99, Math.max(0, Math.floor(+seed) || 0)); if (geo.id === id && geo.seed === seed) return false;
+  const r = rng(4001 + seed * 131), j = v => (seed ? (r() - 0.5) * v : 0); Object.assign(geo, { id, seed, reach: LANDS[id].reach }); plain = id === 'pays' && !seed; ph = ph.map(() => j(12.5)); ox = seed ? 300 + r() * 4000 : 0; oz = seed ? 300 + r() * 4000 : 0;
+  LAKES = LAKES0.map(([x, z, a, b]) => [x + j(260), z + j(260), a * (1 + j(0.5)), b * (1 + j(0.5))]); let P = PLACES0.map(p => [...p]); for (const i of [0, 1, 2]) { P[i + 1][1] = LAKES[i][0]; P[i + 1][2] = LAKES[i][1]; }
+  if (id === 'plaines') { LAKES = LAKES.slice(1, 3); P = [P[2], P[3], ['Grandes plaines', -250, 1330], ['Plaine du Nord', 120, -1250], ['Plaine de l’Est', 1450, -300], ['Terres du Couchant', -1350, -700]]; }
+  if (id === 'lacs') { LAKES = []; for (let q = 0; q < 900 && LAKES.length < 17; q++) { const a = r() * 6.283, d = 420 + r() * 1450, x = Math.cos(a) * d, z = Math.sin(a) * d, u = 75 + r() * 130, v = 60 + r() * 95; if (Math.max(Math.abs(x), Math.abs(z)) < 1880 && LAKES.every(l => Math.hypot(l[0] - x, l[1] - z) > Math.max(l[2], l[3]) + Math.max(u, v) + 90)) LAKES.push([x, z, u, v]); } const N = ['Grand lac', 'Lac des Brumes', 'Lac Noir', 'Lac aux Cygnes', 'Lac Long']; P = [P[0], ...[...LAKES].sort((a, b) => b[2] * b[3] - a[2] * a[3]).slice(0, 5).map((l, i) => [N[i], l[0], l[1]])]; }
+  if (id === 'cote') { LAKES = LAKES.filter((l, i) => i !== 1 && l[1] < 300); P = [P[0], ['La mer', 200, 1450], ['Grand lac', LAKES[0][0], LAKES[0][1]], ['Collines de l’Est', 1350, -350], ['Monts du Couchant', -1810, -640]]; }
+  if (id === 'ile') { LAKES = [[620 + j(120), 560 + j(120), 95, 70]]; const [x, z] = peak(); P = [['Le Pic', x, z], ['Mer du Nord', 200, -1750], ['Mer du Sud', -200, 1750], ['Petit lac', LAKES[0][0], LAKES[0][1]], ['Cap de l’Est', 1180, 60], ['Cap de l’Ouest', -1180, 160]]; }
+  if (id === 'montagnes') { LAKES = [LAKES[0], LAKES[1]]; P = [['Montagnes du Nord', 60, -1500], ['Lac d’altitude', LAKES[0][0], LAKES[0][1]], ['Lac du Sud', LAKES[1][0], LAKES[1][1]], ['Monts du Couchant', -1600, -300], ['Monts du Levant', 1600, 300], ['Montagnes du Sud', -100, 1550]]; }
+  PLACES.splice(0, 99, ...P); return true;
+}
+// distance signée à la mer, propre à chaque territoire (sans limite s'il n'y en a pas)
+const sea = (x, z) => geo.id === 'pays' ? (x > 1080 ? coast(z) - x : 1e4) : geo.id === 'cote' ? south(x) - z : geo.id === 'ile' ? isle(x, z) : 1e4;
 // distance signée à l'eau, en largeurs de berge : < 0 dans l'eau, > 0 à terre
 let wide = 0; // de loin, le maillage est lâche : on élargit les cours d'eau pour qu'ils restent continus
 function shore(x, z) {
@@ -30,18 +55,24 @@ function shore(x, z) {
   if (z > rz && z < 1760 && Math.abs(x + 830) < 580) { const s = (southX(z + 2) - southX(z - 2)) / 4; m = Math.min(m, Math.abs(x - southX(z)) / Math.sqrt(1 + s * s) - 6 * smooth(1800, 1100, z) - 0.6); }
   m -= wide;
   for (const [cx, cz, rx, ry] of LAKES) { const e = Math.hypot((x - cx) / rx, (z - cz) / ry); if (e < 3.4) m = Math.min(m, (e - 1 - (noise(x * 0.012 + cx, z * 0.012) - 0.5) * 0.45) * Math.min(rx, ry)); }
-  if (x > 1080) { let c = coast(z) - x + (noise(x * 0.01, z * 0.01) - 0.5) * 60; if (c < -90) { const isl = fbm(x * 0.0055 + 70, z * 0.0055 + 30); c = Math.max(c, (isl - 0.63) * 420); } m = Math.min(m, c); }
+  { let c = sea(x, z); if (c < 420) { c += (noise(x * 0.01, z * 0.01) - 0.5) * 60; if (c < -90) { const isl = fbm(x * 0.0055 + 70, z * 0.0055 + 30); c = Math.max(c, (isl - (geo.id === 'pays' ? 0.63 : 0.71)) * 420); } m = Math.min(m, c); } }
   return m;
 }
-export const forest = (x, z) => fbm(x * 0.0052 + 90, z * 0.0052 + 17) * 0.8 + noise(x * 0.021, z * 0.021 + 60) * 0.2;
+const WOOD = { plaines: -0.07, lacs: 0.05, montagnes: 0.02 };
+export const forest = (x, z) => fbm((x + ox) * 0.0052 + 90, (z + oz) * 0.0052 + 17) * 0.8 + noise((x + ox) * 0.021, (z + oz) * 0.021 + 60) * 0.2 + (WOOD[geo.id] || 0);
+// le relief au-dessus de la plaine : collines puis montagnes. base : la carte d'origine, sinon celle du territoire
+function rise(x, z, base) {
+  const id = base ? 'pays' : geo.id; let X = base ? x : x + ox, Z = base ? z : z + oz; const hill = id === 'plaines' ? 0.1 : id === 'montagnes' ? 1.5 : id === 'cote' ? 0.6 + 0.8 * smooth(200, -900, z) : 1;
+  const hm = smooth(0.54, 0.76, fbm(X * 0.0019 + 11, Z * 0.0019 + 4)) * hill; let up = (noise(X * 0.012, Z * 0.012) - 0.35) * 3 + (hm > 0 ? hm * (8 + 58 * fbm(X * 0.0065 + 3, Z * 0.0065 + 7)) : 0);
+  const w = (noise(X * 0.0022 + 5, Z * 0.0022) - 0.5) * 420; let mt;
+  if (id === 'plaines') mt = Math.max(smooth(-1950, -2900, z + w), smooth(-1950, -2900, x + w)) * 0.55; else if (id === 'ile') { const [a, b] = peak(); mt = smooth(470, 120, Math.hypot(x - a, z - b) + w * 0.4) * 0.9; }
+  else if (id === 'montagnes') mt = smooth(520, 1350, Math.hypot(x, z) + w * 1.1) * (0.12 + 0.95 * smooth(0.36, 0.62, fbm(X * 0.0013 + 30, Z * 0.0013 + 60))); else if (id === 'cote') mt = Math.max(smooth(-950, -1600, z + w), smooth(-1430, -1930, x + w * 0.8) * smooth(500, -200, z));
+  else mt = Math.max(smooth(-1130, -1750, z + w), smooth(-1430, -1930, x + w * 0.8), smooth(1720, 2300, z + w * 0.5) * 0.4);
+  if (mt > 0) { if (!base) { const a = noise(X * 0.0061 + 3, Z * 0.0061 + 9), b = noise(X * 0.0061 + 40, Z * 0.0061 + 70); X += (a - 0.5) * 260; Z += (b - 0.5) * 260; } const q = 1 - Math.abs(2 * noise(X * 0.0043, Z * 0.0043 + 20) - 1), q2 = 1 - Math.abs(2 * noise(X * 0.0105 + 8, Z * 0.0105) - 1); up += mt * (24 + 170 * q * q + 62 * q2 * q + 18 * noise(X * 0.034, Z * 0.034)); } return up;
+}
 function raw(x, z) {
   const d = shore(x, z), r = Math.hypot(x * 0.85, z * (z > 0 ? 0.8 : 1)), out = smooth(72, 190, r); let h = FLAT;
-  if (out > 0) {
-    const hm = smooth(0.54, 0.76, fbm(x * 0.0019 + 11, z * 0.0019 + 4)); let up = (noise(x * 0.012, z * 0.012) - 0.35) * 3 + (hm > 0 ? hm * (8 + 58 * fbm(x * 0.0065 + 3, z * 0.0065 + 7)) : 0);
-    const w = (noise(x * 0.0022 + 5, z * 0.0022) - 0.5) * 420, mt = Math.max(smooth(-1130, -1750, z + w), smooth(-1430, -1930, x + w * 0.8), smooth(1720, 2300, z + w * 0.5) * 0.4);
-    if (mt > 0) { const q = 1 - Math.abs(2 * noise(x * 0.0043, z * 0.0043 + 20) - 1), q2 = 1 - Math.abs(2 * noise(x * 0.0105 + 8, z * 0.0105) - 1); up += mt * (24 + 170 * q * q + 62 * q2 * q + 18 * noise(x * 0.034, z * 0.034)); }
-    h += Math.max(-0.6, up) * out * smooth(6, 95, d);
-  }
+  if (out > 0) { const own = plain ? 0 : smooth(130, 300, Math.hypot(x, z)); let up = own < 1 ? rise(x, z, true) : 0; if (own > 0) up += (rise(x, z) - up) * own; h += Math.max(-0.6, up) * out * smooth(6, 95, d); }
   const t = smooth(-2.2, 4, d); return -2.6 - 9 * smooth(-14, -120, d) + (h + 2.6) * t;
 }
 // terrassements : chaque construction aplanit son sol
@@ -175,6 +206,7 @@ export class World {
     if (this.map.size > 1100) for (const [k, n] of [...this.map].sort((a, b) => a[1].t - b[1].t).slice(0, 260)) if (this.t - n.t > 60 && n.l > 1) { if (n.mesh) { this.scene.remove(n.mesh); n.mesh.geometry.dispose(); } if (n.water) { this.scene.remove(n.water); n.water.geometry.dispose(); } this.map.delete(k); }
     return built;
   }
+  reset() { for (const n of this.map.values()) for (const m of [n.mesh, n.water]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.map.clear(); }
   dirty(x, z, r) { for (const n of this.map.values()) if (n.mesh && n.l > 2 && x + r > n.x0 && x - r < n.x0 + n.s && z + r > n.z0 && z - r < n.z0 + n.s) n.dirty = true; }
 }
 
@@ -184,6 +216,10 @@ export function* drawMap(ctx, n, dry) {
   const im = ctx.createImageData(n, n), c = new T.Color(), s = HALF * 2 / n; let prev = new Float32Array(n);
   for (let j = 0; j < n; j++) { let left = 0; for (let i = 0; i < n; i++) { const x = -HALF + (i + 0.5) * s, z = -HALF + (j + 0.5) * s, y = raw(x, z), o = (j * n + i) * 4; if (y < WATER) { const k = smooth(0, 9, WATER - y); c.setRGB(0.2 - 0.12 * k, 0.52 - 0.22 * k, 0.74 - 0.2 * k, T.SRGBColorSpace); } else { groundColor(c, x, y, z, 1, 1); if (dry) c.lerp(SAND, 0.95 * smooth(0.75, 0.3, humid(x, z))); const sh = 1 + Math.max(-0.42, Math.min(0.3, ((y - left) + (y - prev[i])) / s * 0.6)); c.multiplyScalar(sh); } left = y; prev[i] = y; c.convertLinearToSRGB(); im.data[o] = c.r * 255; im.data[o + 1] = c.g * 255; im.data[o + 2] = c.b * 255; im.data[o + 3] = 255; } if (j % 24 === 23) yield j / n; }
   ctx.putImageData(im, 0, 0);
+}
+// la carte d'un autre territoire, en petit, sans toucher à la partie en cours
+export function preview(cv, id, seed) {
+  const n = cv.width = cv.height = cv.width, old = { ...geo }, pc = padCount; setLand(id, seed); padCount = 0; wide = Math.max(0, HALF * 2 / n * 0.42 - 4); try { for (const _ of drawMap(cv.getContext('2d'), n)); } finally { wide = 0; padCount = pc; setLand(old.id, old.seed); }
 }
 
 /* ---------- ciel ---------- */

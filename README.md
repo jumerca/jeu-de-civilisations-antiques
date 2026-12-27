@@ -36,6 +36,8 @@ En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte
 Les fichiers `.mjs` jouent des parties dans Chromium avec Playwright (à installer à part) et écrivent leurs captures dans `shots/`. Ils se lancent depuis la racine, par exemple :
 
 ```sh
+node h1.mjs 9010 parcours # accueil et création de partie (aussi : suite, egypt, japan, india, large)
+node c1.mjs 9011          # les six territoires : dix camps partout, village intact
 node s1.mjs 9000 suite    # synchronisation entre deux appareils
 bash reg.sh f2 f3 w1      # plusieurs tests à la fois
 node d1.mjs 9001 1        # équilibre des combats entre peuples, époque 1
@@ -43,3 +45,7 @@ node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 
 `t3.mjs` simule l'ancienne synchronisation et signale donc une erreur ; `s1.mjs` le remplace.
+
+## Accueil, territoires, difficulté
+
+`site/js/home.js` : accueil, création, parties gardées (12 au plus, sur l’appareil). `site/js/rules.js` : une table par difficulté, lue par les règles et par les textes. `LANDS` et `setLand` dans `site/js/world.js` : six territoires et 100 reliefs ; le relief 0 du Grand Pays est la carte d’origine, à ne pas modifier (anciennes parties). L’adresse `#jouer` entre directement en jeu.
