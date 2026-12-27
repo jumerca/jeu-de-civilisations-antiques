@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Premiers feux</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<meta name="claude:search" content="Jeu 3D de civilisations et de construction de villes, en français. On part d'un campement préhistorique, on récolte bois, nourriture et pierre, on bâtit maisons, champs, carrières et routes sur une carte de quatre kilomètres, on fonde plusieurs villes, puis on choisit son peuple pour toujours et on le mène à travers six époques, de la Préhistoire à aujourd'hui : Gaulois puis France (cathédrale, château, tour Eiffel), Romains puis Italie (tour penchée, dôme de Florence), Égyptiens puis Égypte (pyramide, citadelle, bibliothèque). Style maquette colorée, dans l'esprit d'un city-builder historique ou d'Age of Empires.">
+<meta name="claude:search" content="Jeu 3D de civilisations et de construction de villes, en français. On part d'un campement préhistorique, on récolte bois, nourriture et pierre, on bâtit maisons, champs, carrières et routes sur une carte de quatre kilomètres, on fonde plusieurs villes, puis on choisit son peuple pour toujours et on le mène à travers six époques, de la Préhistoire à aujourd'hui : Gaulois puis France (cathédrale, château, tour Eiffel), Romains puis Italie (tour penchée, dôme de Florence), Égyptiens puis Égypte (pyramide, citadelle, bibliothèque). On bâtit des casernes, on forme des escouades (fantassins, tireurs, cavaliers, puis artillerie et blindés), on prend les camps des peuples rivaux et on repousse leurs raids. Style maquette colorée, dans l'esprit d'un city-builder historique ou d'Age of Empires.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Outfit:wght@400;500;600&display=swap">
 <style>
@@ -67,8 +67,21 @@ button:disabled{opacity:.55;cursor:default}
 #noms b{position:absolute;left:0;top:0;font:400 17px/1.1 Marcellus,Georgia,serif;color:#fff;text-shadow:0 1px 5px #14200acc,0 0 2px #14200a;white-space:nowrap}
 #noms .ville{background:#b3202a;border-radius:8px;padding:5px 12px 6px;font-size:18px;text-shadow:none;box-shadow:0 3px 12px #0005}
 #avis{position:fixed;top:36%;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:10px 18px;z-index:3}
-#batir{flex:none;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border-radius:15px;background:#1f5f86;color:#fff;font-size:17px;font-weight:600}
-#batir svg{width:28px;height:28px}
+#batir,#armee{flex:none;display:grid;justify-items:center;align-content:center;gap:1px;width:80px;padding:3px 0;border-radius:15px;background:#1f5f86;color:#fff;font-size:14px;line-height:1.1;font-weight:600}#armee{background:#8f2a22;width:70px}
+#batir svg,#armee svg{width:28px;height:28px}
+.guerre .barre,.guerre #aide{display:none}
+#marques{position:fixed;inset:0;overflow:hidden;pointer-events:none}#marques div{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:2px;color:#fff;font-size:13px;line-height:1;white-space:nowrap}#marques span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#26221d;border:2px solid #fff}#marques span:empty{display:none}#marques svg{width:18px;height:18px}#marques em{font-style:normal}#marques em:empty{display:none}#marques .moi em{color:#ffd76a;order:-1;text-shadow:0 0 3px #000}
+#marques .moi span{background:var(--acc)}#marques .sel span{box-shadow:0 0 0 3px #ffd76a}#marques .foe span{background:#c8321e;border-color:#ffd9cf}
+#marques .camp em{background:#26221dea;border-radius:8px;padding:5px 9px;font:400 16px/1.1 Marcellus,Georgia,serif}#marques .pris em{background:var(--acc)}
+#marques u,.esc u{display:block;width:38px;height:6px;border-radius:6px;background:#1a1712;overflow:hidden;padding:1px;text-decoration:none}#marques .camp u{width:80px}#marques s,.esc s{display:block;height:100%;border-radius:6px;background:#7ee05a}#marques .foe s,#marques .camp s,.esc .bas2{background:#ff6a4a}
+#alerte{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:3;background:#c8321e;color:#fff;border-radius:14px;padding:8px 10px 8px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px #0006;width:max-content;max-width:calc(100% - 32px);text-align:left;line-height:1.2}#alerte b{background:#fff;color:#8f1a10;border-radius:9px;padding:7px 12px}
+#troupe{background:var(--pan);border-radius:22px;padding:8px;box-shadow:0 8px 28px #1a140a55;width:min(100%,720px);display:grid;gap:8px}#ordre{line-height:1.2}
+#escouades{display:flex;gap:8px;overflow-x:auto;padding:3px;scrollbar-width:none;overscroll-behavior:contain;min-height:104px}.vide{margin:6px 8px;color:var(--mut);font-weight:400;align-self:center}
+.esc{flex:none;width:92px;padding:0 0 8px;border-radius:13px;background:#efe9dc;overflow:hidden;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:5px}.esc canvas{width:100%;height:62px;object-fit:cover;object-position:50% 30%;display:block}.esc u{width:70px;background:#cfc6b3;margin-top:auto}.esc s{background:#2f8f3f}.attend{opacity:.75}.attend s{background:#1f5f86}
+.esc[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc);background:#fff}
+.recrue{flex:1 0 150px;display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;text-align:left;border-radius:13px;background:#efe9dc;padding:0 8px 0 0;overflow:hidden;line-height:1.15}.recrue canvas{width:64px;height:100%;min-height:92px;object-fit:cover}.recrue div{display:grid;gap:3px;padding:6px 0}.recrue b{font-weight:600}.recrue i{font-style:normal;font-weight:400;font-size:13px;color:var(--mut)}.recrue small{display:flex;flex-wrap:wrap;gap:0 7px;font-size:14px}.recrue small b{display:flex;align-items:center;gap:2px}.recrue small svg{width:17px;height:17px}
+.gestes .fort{background:#1f5f86;color:#fff;font-weight:600}.gestes [aria-pressed=true]{background:#d8e8f2;box-shadow:inset 0 0 0 2px #1f5f86}
+#attaquer{margin-top:10px;padding:0 20px;border-radius:12px;background:#8f2a22;color:#fff;font-weight:600;min-height:48px}
 .chantier #batir,.chantier .barre,.chantier #aide{display:none}
 #demolir{margin-top:10px;padding:0 18px;border-radius:12px;background:#f7d9d6;color:#8f1720}
 #atelier{background:var(--pan);border-radius:22px;padding:8px;box-shadow:0 8px 28px #1a140a55;width:min(100%,860px);display:grid;gap:8px}
@@ -85,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}
 #buts progress{grid-column:1/-1;width:100%;height:9px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#e6dfd0}#buts progress::-webkit-progress-bar{background:#e6dfd0}#buts progress::-webkit-progress-value{background:var(--acc)}#buts progress::-moz-progress-bar{background:var(--acc)}
 #partir,#neuve{width:100%;height:52px;border-radius:14px;margin-top:12px;background:#efe9dc}#partir{background:var(--acc);color:#fff;font-weight:600;font-size:18px}
 .libre{display:flex;align-items:center;gap:14px;margin-top:14px;padding:12px;border-radius:14px;background:#f5f0e4;cursor:pointer}.libre span{margin-right:auto;font-weight:400;color:var(--mut);font-size:15px;line-height:1.3}.libre b{display:block;color:var(--ink);font-weight:600;font-size:16px}
-#libre{appearance:none;flex:none;width:54px;height:32px;border-radius:32px;background:#b9b0a0;margin:0;position:relative;cursor:pointer;transition:background .2s}#libre::after{content:'';position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:translate .2s}#libre:checked{background:var(--acc)}#libre:checked::after{translate:22px}
+#libre,#raids{appearance:none;flex:none;width:54px;height:32px;border-radius:32px;background:#b9b0a0;margin:0;position:relative;cursor:pointer;transition:background .2s}#libre::after,#raids::after{content:'';position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:translate .2s}#libre:checked,#raids:checked{background:var(--acc)}#libre:checked::after,#raids:checked::after{translate:22px}
 #quetes,#carte,#peuples{position:fixed;inset:0;background:#14200ac7;display:grid;place-items:center;padding:12px;z-index:4}
 .feuille{background:var(--pan);border-radius:20px;padding:12px;width:min(100%,calc(100dvh - 160px),860px);min-width:min(100%,300px)}
 .feuille p{margin:10px 4px 2px;color:var(--mut);font-weight:400}
@@ -100,6 +113,9 @@ button:disabled{opacity:.55;cursor:default}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="k-pied" viewBox="0 0 24 24"><path d="M12 2l8 3v7c0 5-3.500 8-8 10-4.500-2-8-5-8-10V5z" fill="#fff"/><path d="M12 5.500v13M7 10h10" stroke="#26221d" stroke-width="2"/></symbol>
+<symbol id="k-tir" viewBox="0 0 24 24"><path d="M9 2c9 3 9 17 0 20" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/><path d="M9 2v20" stroke="#fff" stroke-width="1.300"/><path d="M2 12h19M17.500 8.500L21.500 12l-4 3.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="k-monte" viewBox="0 0 24 24"><path d="M12 2l2 3c4 1 7 5 6 10l-1 7H9c0-4 3-5 3-8-2 1-4 2-6 4l-3-3c1-5 4-8 7-9z" fill="#fff"/><circle cx="12.500" cy="8" r="1.100" fill="#26221d"/></symbol>
 <symbol id="r0" viewBox="0 0 24 24"><path d="M3 9l12-4 6 3v8l-12 4-6-3z" fill="#8a5a34"/><path d="M3 9l6 3v8l-6-3z" fill="#6b4526"/><ellipse cx="6" cy="14.500" rx="2.700" ry="4.600" fill="#e2b67c"/><ellipse cx="6" cy="14.500" rx="1.200" ry="2.200" fill="#b98548"/></symbol>
 <symbol id="r1" viewBox="0 0 24 24"><path d="M12 22V7" stroke="#b07f1e" stroke-width="2" stroke-linecap="round"/><g fill="#e0a526"><ellipse cx="12" cy="4.500" rx="2.300" ry="3.500"/><ellipse cx="8" cy="8.500" rx="2" ry="3.500" transform="rotate(-32 8 8.500)"/><ellipse cx="16" cy="8.500" rx="2" ry="3.500" transform="rotate(32 16 8.500)"/><ellipse cx="7.800" cy="14" rx="2" ry="3.500" transform="rotate(-32 7.800 14)"/><ellipse cx="16.200" cy="14" rx="2" ry="3.500" transform="rotate(32 16.200 14)"/></g></symbol>
 <symbol id="r2" viewBox="0 0 24 24"><path d="M3 18l3-9 7-4 7 6 1 7z" fill="#a39c92"/><path d="M6 9l7-4 1 7-5 6-6 0z" fill="#c9c2b6"/><path d="M14 12l6-1 1 7H9z" fill="#857e75"/></symbol></svg>
@@ -116,13 +132,16 @@ button:disabled{opacity:.55;cursor:default}
   <button class="rond" id="menu"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h18M4 13h18M4 19h18"/></svg><span>Menu</span></button>
 </header>
 <div id="noms" aria-hidden="true"></div>
+<div id="marques" aria-hidden="true"></div>
+<button id="alerte" role="alert" hidden><span></span><b>Voir</b></button>
 <div id="avis" role="status" hidden></div>
 <div id="annonce" aria-hidden="true"><b></b><span></span></div>
 <footer class="bas">
   <div id="aide">Touchez les arbres, les rochers et le gibier pour récolter</div>
-  <section id="fiche" hidden aria-live="polite"><h2 id="nom"></h2><p id="texte"></p><button id="demolir" hidden>Démolir</button><button id="fermer" aria-label="Fermer">×</button></section>
+  <section id="fiche" hidden aria-live="polite"><h2 id="nom"></h2><p id="texte"></p><button id="demolir" hidden>Démolir</button><button id="attaquer" hidden></button><button id="fermer" aria-label="Fermer">×</button></section>
   <div class="barre">
     <button id="passer"><b></b><span></span></button>
+    <button id="armee"><svg viewBox="0 0 34 34"><path d="M5 5l15 15M29 5L14 20" stroke="#e9edf0" stroke-width="3.400" stroke-linecap="round"/><path d="M8 22l5 5M26 22l-5 5M11 24.500L6.500 29M23 24.500l4.500 4.500" stroke="#f0b45a" stroke-width="3.200" stroke-linecap="round"/></svg>Armée</button>
     <button id="batir"><svg viewBox="0 0 34 34"><path d="M6 28L19 14" stroke="#c98a45" stroke-width="5" stroke-linecap="round"/><path d="M13 7l5-4 12 11-4 5-4-3-3 2-5-5 2-3z" fill="#e9edf0"/></svg>Construire</button>
   </div>
   <section id="atelier" hidden aria-label="Construire">
@@ -130,11 +149,16 @@ button:disabled{opacity:.55;cursor:default}
     <div id="choix"></div>
     <div class="gestes"><button id="annuler">Annuler</button><button id="tourner">Tourner</button><button id="poser">Poser</button><button id="finir" hidden>Finir le tracé</button></div>
   </section>
+  <section id="troupe" hidden aria-label="Armée">
+    <div class="titre"><p id="ordre" aria-live="polite"></p><button id="finArmee">Terminé</button></div>
+    <div id="escouades"></div>
+    <div class="gestes"><button id="former">Former</button><button id="toutes">Toutes</button><button id="rappel">Rappeler</button></div>
+  </section>
 </footer>
-<section id="carte" hidden aria-label="Carte du monde"><div class="feuille"><div class="titre"><h2>Le monde</h2><button id="fermerCarte">Fermer</button></div><div class="plan"><canvas id="grand"></canvas><div id="legendes"></div></div><p>Quatre kilomètres de côté. Touchez un endroit pour y aller.</p></div></section>
+<section id="carte" hidden aria-label="Carte du monde"><div class="feuille"><div class="titre"><h2>Le monde</h2><button id="fermerCarte">Fermer</button></div><div class="plan"><canvas id="grand"></canvas><div id="legendes"></div></div><p>Quatre kilomètres de côté. Touchez un endroit pour y aller. Carrés noirs : camps rivaux. Carrés de couleur : camps conquis.</p></div></section>
 <section id="quetes" hidden aria-labelledby="titreButs"><div class="feuille"><div class="titre"><h2 id="titreButs"></h2><button id="fermerButs">Fermer</button></div>
-  <div id="frise"><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button></div><ol id="buts"></ol><p id="mains"></p><p>Touchez un arbre, un rocher ou un gibier pour récolter à la main.</p><button id="partir" hidden></button>
-  <label class="libre"><span><b>Mode libre</b>Tout est gratuit, et la frise vous mène à n’importe quelle époque.</span><input type="checkbox" role="switch" id="libre"></label><button id="neuve">Nouvelle partie</button></div></section>
+  <div id="frise"><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button><button><span></span></button></div><ol id="buts"></ol><p id="mains"></p><p id="conquetes"></p><p>Touchez un arbre, un rocher ou un gibier pour récolter à la main.</p><button id="partir" hidden></button>
+  <label class="libre"><span><b>Mode libre</b>Tout est gratuit, et la frise vous mène à n’importe quelle époque.</span><input type="checkbox" role="switch" id="libre"></label><label class="libre"><span><b>Raids ennemis</b>Une fois votre caserne bâtie, un camp rival vient parfois piller.</span><input type="checkbox" role="switch" id="raids"></label><button id="neuve">Nouvelle partie</button></div></section>
 <section id="peuples" hidden aria-labelledby="titrePeuples"><div class="feuille"><div class="titre"><h2 id="titrePeuples">Choisissez votre peuple</h2><button id="fermerPeuples">Fermer</button></div><div role="radiogroup" aria-labelledby="titrePeuples" class="liste"><button class="peuple" id="gaul" role="radio" aria-checked="false"><svg viewBox="0 0 30 30"><path d="M15 27C6 24 4 17 4 6c4 1 8 0 11-3 3 3 7 4 11 3 0 11-2 18-11 21z" fill="#2c7a47"/><path d="M15 15c0-3 4.500-4 5.500-1.200.8 2.400-1.800 3.600-2.800 2M15 15c2.600 1.500 1.200 5.900-1.700 5.300-2.500-.5-2.200-3.400-.4-3.500M15 15c-2.600 1.500-5.700-1.900-3.800-4.100 1.700-1.900 4-.2 3.200 1.400" fill="none" stroke="#f3d27a" stroke-width="1.900" stroke-linecap="round"/></svg><b></b><i></i><span></span><img src="gaul.jpg" alt="" loading="lazy"></button><button class="peuple" id="rome" role="radio" aria-checked="false"><svg viewBox="0 0 30 30"><rect x="6" y="2.500" width="18" height="25" rx="4" fill="#b3202a"/><path d="M15 6v18M9.500 15h11" stroke="#f3c95a" stroke-width="1.800"/><circle cx="15" cy="15" r="3.400" fill="#f3c95a"/><path d="M9.500 8.500l3 3M20.500 8.500l-3 3M9.500 21.500l3-3M20.500 21.500l-3-3" stroke="#f3c95a" stroke-width="1.600" stroke-linecap="round"/></svg><b></b><i></i><span></span><img src="rome.jpg" alt="" loading="lazy"></button><button class="peuple" id="egypt" role="radio" aria-checked="false"><svg viewBox="0 0 30 30"><path d="M15 4L28 25H2z" fill="#e9b93c"/><path d="M15 4L28 25H17z" fill="#c08a22"/><path d="M15 4l3.200 5.200h-6.400z" fill="#1f6f9c"/><path d="M5.500 19.300h19" stroke="#a87418" stroke-width="1.200"/></svg><b></b><i></i><span></span><img src="egypt.jpg" alt="" loading="lazy"></button></div><p>Ce choix est définitif : ce peuple vous suivra jusqu’à aujourd’hui.</p><button id="jurer"></button></div></section>
 <canvas id="plan" hidden></canvas>
 <div id="charge"><svg viewBox="0 0 92 92"><path d="M18 78l56-12M18 66l56 12" stroke="#8a5a34" stroke-width="9" stroke-linecap="round"/><path d="M46 8c4 14 22 22 22 40a22 22 0 0 1-44 0c0-10 6-14 9-22 3 4 5 6 6 10 5-8 8-16 7-28z" fill="#ff8a2a"/><path d="M47 36c2 8 10 11 10 20a11 11 0 0 1-22 0c0-8 9-11 12-20z" fill="#ffd266"/></svg><strong>Premiers feux</strong><div id="etape">Le feu prend</div><div id="jauge"><div id="barre"></div></div></div>

@@ -7,7 +7,7 @@ import { carriage, car } from './later.js';
 import { ageOf, civOf } from './ages.js';
 
 const MAX = 270, SC = 1.32;
-function parts() {
+export function parts() {
   const P = {}, one = (n, f) => { const k = new Kit(n.length); f(k); P[n] = k.build(0); };
   one('leg', k => k.cyl(0, -0.82, 0, 0.115, 0.085, 0.82, '#ffffff', { jit: 0 }).box(0, -0.86, 0.05, 0.17, 0.11, 0.3, '#6b4a33', { jit: 0 }));
   one('body', k => k.cyl(0, -0.22, 0, 0.2, 0.31, 0.5, '#ffffff', { jit: 0, seg: 10 }).cyl(0, 0.28, 0, 0.27, 0.2, 0.42, '#ffffff', { jit: 0, seg: 10 }).cyl(0, 0.22, 0, 0.225, 0.225, 0.08, '#6b4a33', { jit: 0, seg: 10 }).ball(0, 0.69, 0, 0.26, '#ffffff', { jit: 0, sy: 0.4 }));
@@ -41,7 +41,7 @@ const AGES = { // tenues du Moyen Âge à aujourd'hui, communes ; teint et cheve
   4: { tunic: ['#33363f', '#4a3f38', '#5a6a7a', '#7a2f3a', '#e6ddc8', '#3f5a4a', '#8a7a5a'], leg: ['#2c2f36', '#4a4038', '#5a554a'] },
   5: { tunic: ['#e84a3a', '#2f8fd0', '#f4f4f0', '#3fa86a', '#f2b42e', '#8a5ad0', '#2c3440', '#f08aa8'], leg: ['#2f4a7a', '#24282f', '#c9b48a', '#5a6a7a'] },
 };
-const LOOK = {
+export const LOOK = {
   pre: { tunic: ['#9c6b41', '#b98754', '#7d5535', '#c89a68'], leg: ['#8a5a38', '#d9a27a', '#a06c44'], hair: ['#2f2118', '#4a3020', '#6b4326'], skin: ['#c98d63', '#d9a27a', '#b87c55'], sleeve: 0 },
   gaul: { tunic: ['#3f7f4a', '#2f6f9f', '#b8442e', '#d8a23a', '#7a4f8c', '#e3d2a4', '#5a8f8a'], leg: ['#a5452e', '#3b5f7a', '#6d6a3a', '#8a6038', '#c79a4a'], hair: ['#e0a83e', '#c9742a', '#a5552a', '#f0cf74', '#7a4a28'], skin: ['#f0c3a0', '#e8b48e', '#f4cfb0'], sleeve: 1 },
   egypt: { tunic: ['#fbf4e2', '#fbf4e2', '#fbf4e2', '#f0dcae', '#2f8f9a', '#d9a23a'], leg: ['#b5774a', '#a4683f', '#c48a5a'], hair: ['#1c1410', '#2a1c14', '#18100c'], skin: ['#b5774a', '#a4683f', '#c48a5a', '#8f5834'], sleeve: 0 },
@@ -118,13 +118,14 @@ export function buildPeople(scene, mat, surface) {
 }
 
 /* ---------- animaux ---------- */
-function beast(o) {
+export function beast(o) {
   const parts = [new Kit(o.seed), new Kit(2), new Kit(3)], [b, l1, l2] = parts, { L, H, W, leg, c, c2 = c } = o;
   b.ball(0, leg + H / 2, 0, 1, c, { det: 2, sx: W / 2, sy: H / 2, sz: L / 2, jit: 0 });
   o.extra?.(b);
   for (const [k, a] of [[l1, 1], [l2, -1]]) for (const s of [-1, 1]) k.cyl(s * W * 0.3, -leg - 0.05, s * a * L * 0.3, o.lr || W * 0.17, (o.lr || W * 0.17) * 0.8, leg + H * 0.35, c2, { jit: 0.02 });
   return { b: b.build(0), l1: l1.build(0), l2: l2.build(0), leg };
 }
+export const horse = () => beast({ seed: 7, L: 2, H: 1, W: 0.8, leg: 1, c: '#6b4227', c2: '#5a3620', lr: 0.1, extra: k => { k.beam([0, 1.7, 0.7], [0, 2.5, 1.25], 0.24, '#6b4227').ball(0, 2.6, 1.5, 0.22, '#6b4227', { sz: 1.9 }).beam([0, 1.9, 0.5], [0, 2.75, 1.1], 0.1, '#2a1c14').beam([0, 1.7, -0.9], [0, 0.8, -1.2], 0.1, '#2a1c14'); for (const s of [-1, 1]) k.cone(s * 0.1, 2.75, 1.2, 0.06, 0.2, '#6b4227', { seg: 4 }); } });
 export function buildAnimals(scene, mat, groundY) {
   const D = {
     mammoth: beast({ seed: 1, L: 4.4, H: 2.7, W: 2.3, leg: 1.25, c: '#7a4c2c', c2: '#6b4227', lr: 0.42, extra: k => { k.ball(0, 3.5, 0.9, 1.15, '#85552f', { sy: 0.9 }).ball(0, 3.55, 2.3, 0.95, '#7a4c2c', { sy: 1.15 }).ball(0, 4.45, 2.2, 0.6, '#8f5c34').arc([[0, 3.2, 3.1], [0, 2, 3.6], [0, 0.9, 3.4], [0, 0.5, 3.8]], 0.36, 0.14, '#7a4c2c'); for (const s of [-1, 1]) k.arc([[s * 0.5, 2.8, 2.9], [s * 0.95, 1.7, 3.9], [s * 0.8, 1.5, 5], [s * 0.2, 2.3, 5.5]], 0.17, 0.05, '#f4ead2').ball(s * 0.95, 3.6, 2.05, 0.45, '#6b4227', { sx: 0.3 }).ball(s * 0.66, 3.75, 2.95, 0.09, '#1c120a', { det: 0 }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; k.cone(Math.sin(a) * 1.05, 2, Math.cos(a) * 1.95, 0.3, 1.25, '#6b4227', { rx: Math.PI, seg: 5, jit: 0.14 }); } } }),
@@ -133,7 +134,7 @@ export function buildAnimals(scene, mat, groundY) {
     boar: beast({ seed: 4, L: 1.5, H: 0.8, W: 0.7, leg: 0.36, c: '#8a5a3c', c2: '#6b4227', lr: 0.09, extra: k => { k.ball(0, 0.75, 0.75, 0.34, '#7d5035', { sz: 1.2 }).cyl(0, 0.68, 1.02, 0.12, 0.15, 0.25, '#c98d7a', { rx: 1.57 }); for (const s of [-1, 1]) k.cone(s * 0.19, 1, 0.7, 0.1, 0.2, '#6b4227', { seg: 4 }); } }),
     ox: beast({ seed: 5, L: 2.3, H: 1.15, W: 1, leg: 0.72, c: '#c08a55', lr: 0.13, extra: k => { k.ball(0, 1.65, 1.15, 0.36, '#c08a55', { sz: 1.35 }).ball(0, 1.52, 1.58, 0.22, '#ecd9bf'); for (const s of [-1, 1]) k.arc([[s * 0.2, 1.85, 1.05], [s * 0.6, 1.95, 1.1], [s * 0.72, 2.3, 1.2]], 0.075, 0.025, '#f2ead8', { n: 4 }); } }),
   };
-  D.horse = beast({ seed: 7, L: 2, H: 1, W: 0.8, leg: 1, c: '#6b4227', c2: '#5a3620', lr: 0.1, extra: k => { k.beam([0, 1.7, 0.7], [0, 2.5, 1.25], 0.24, '#6b4227').ball(0, 2.6, 1.5, 0.22, '#6b4227', { sz: 1.9 }).beam([0, 1.9, 0.5], [0, 2.75, 1.1], 0.1, '#2a1c14').beam([0, 1.7, -0.9], [0, 0.8, -1.2], 0.1, '#2a1c14'); for (const s of [-1, 1]) k.cone(s * 0.1, 2.75, 1.2, 0.06, 0.2, '#6b4227', { seg: 4 }); } });
+  D.horse = horse();
   D.hippo = beast({ seed: 6, L: 3.2, H: 1.5, W: 1.6, leg: 0.4, c: '#8a7480', c2: '#7a6570', lr: 0.24, extra: k => { k.ball(0, 1.35, 1.7, 0.62, '#8a7480', { sz: 1.1 }).ball(0, 1.15, 2.4, 0.55, '#a08893', { sz: 1.05, sy: 0.85 }); for (const s of [-1, 1]) k.ball(s * 0.32, 1.95, 1.5, 0.15, '#7a6570', { det: 0 }).ball(s * 0.34, 1.8, 1.95, 0.09, '#1c120a', { det: 0 }).ball(s * 0.22, 1.5, 2.8, 0.09, '#5a4650', { det: 0 }); } });
   const kc = new Kit(12); cart(kc, '#e0b04a'); const cartM = new T.Mesh(kc.build(0), mat); cartM.castShadow = true; scene.add(cartM); const kr = new Kit(13); carriage(kr); const carrM = new T.Mesh(kr.build(0), mat); carrM.castShadow = true; carrM.visible = false; scene.add(carrM);
   const autos = Array.from({ length: 6 }, (_, i) => { const k = new Kit(i * 7 + 3); car(k, 0, 0, 0, ['#c8352c', '#2f6fb0', '#f2f2ee', '#3a4048', '#e0a52a', '#4f8f5a'][i]); return k.build(0); }), fleet = []; let streets = [];
