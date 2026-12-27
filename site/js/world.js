@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { ageOf, civOf, kin } from './ages.js';
 import { rng } from './kit.js';
+import { LAND } from './lands.js';
 
 export const WATER = 0.35, FLAT = 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -58,7 +59,7 @@ export function height(x, z) {
 }
 export const padAt = (x, z, m = 0) => { const L = padsAt(x, z); return L ? L.some(p => pdist(p, x, z) < m) : false; };
 
-export const uni = { night: { value: 0 }, time: { value: 0 }, wave: { value: 1e4 }, texA: { value: null }, texB: { value: null }, dry: { value: 0 } };
+export const uni = { night: { value: 0 }, time: { value: 0 }, wave: { value: 1e4 }, texA: { value: null }, texB: { value: null }, dry: { value: 0 }, cold: { value: 0 }, s1: { value: new T.Color(0.66, 0.41, 0.155) }, s2: { value: new T.Color(0.86, 0.62, 0.29) } };
 // près de l'eau, la terre reste verte même au pays du désert
 export const humid = (x, z) => smooth(120, 26, shore(x, z) + (noise(x * 0.02, z * 0.02) - 0.5) * 50);
 
@@ -94,15 +95,15 @@ export function groundColor(c, x, y, z, ny, map) {
 function terrainMaterial() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: uni.texA, tB: uni.texB, uWave: uni.wave, uDry: uni.dry });
+    Object.assign(s.uniforms, { tA: uni.texA, tB: uni.texB, uWave: uni.wave, uDry: uni.dry, uCold: uni.cold, uS1: uni.s1, uS2: uni.s2 });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hum;varying vec3 vP;varying float vNy,vHum;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vNy=normal.y;vHum=hum;');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(rk>.01){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)>.55)normal=normalize(mix(normal,fn,rk*.85));}').replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy,vHum;uniform sampler2D tA,tB;uniform float uWave,uDry;' + NOISE)
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(rk>.01){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)>.55)normal=normalize(mix(normal,fn,rk*.85));}').replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy,vHum;uniform sampler2D tA,tB;uniform float uWave,uDry,uCold;uniform vec3 uS1,uS2;' + NOISE)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dv=length(vViewPosition),k1=smoothstep(420.,60.,dv),k2=smoothstep(130.,30.,dv);float g1=mix(.5,vn(vP.xz*2.6),k1),g2=mix(.5,vn(vP.xz*9.),k2);diffuseColor.rgb*=.93+.14*vn(vP.xz*.11);float rk=0.;
-        if(uDry>.001&&vP.y>.4){float dn=vn(vP.xz*.013+vn(vP.xz*.004)*3.),rp=vn(vec2(vP.x*.09+vP.z*.05,vP.z*.5+vn(vP.xz*.06)*5.));float ar=uDry*(1.-smoothstep(.25,.8,vHum+(g1-.5)*.35));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.66,.41,.155),vec3(.86,.62,.29),dn*.65+rp*.35),ar*.96);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,1.,.7),uDry*vHum*(1.-ar));}
+        if(uDry>.001&&vP.y>.4){float dn=vn(vP.xz*.013+vn(vP.xz*.004)*3.),rp=vn(vec2(vP.x*.09+vP.z*.05,vP.z*.5+vn(vP.xz*.06)*5.));float ar=uDry*(1.-smoothstep(.25,.8,vHum+(g1-.5)*.35));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uS1,uS2,dn*.65+rp*.35),ar*.96);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,1.,.7),uDry*vHum*(1.-ar));}
         if(vP.y>9.){float b1=vn(vP.xz*.045),b2=vn(vP.xz*.21),b=b1*.6+b2*.4;rk=clamp(smoothstep(.05,-.03,vNy-.8-(b-.5)*.22)*smoothstep(9.,20.,vP.y)+smoothstep(-5.,5.,vP.y-92.+(b-.5)*46.),0.,1.);
           float sr=vn(vec2(vP.y*.32+b1*5.,(vP.x+vP.z)*.02));vec3 rc=mix(vec3(.3,.27,.235),vec3(.5,.45,.38),sr*.65+b2*.35);
-          rc*=mix(vec3(1.),vec3(1.5,1.12,.72),uDry);float sn=(1.-uDry)*smoothstep(-4.,4.,vP.y-150.+(b-.5)*60.-smoothstep(.75,.5,vNy)*34.);diffuseColor.rgb=mix(diffuseColor.rgb,rc,rk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.97),sn);}
+          rc*=mix(vec3(1.),mix(vec3(1.5,1.12,.72),vec3(.98,1.02,1.06),uCold),uDry);float sn=(1.-uDry*(1.-uCold))*smoothstep(-4.,4.,vP.y-150.+uCold*95.+(b-.5)*60.-smoothstep(.75,.5,vNy)*34.);diffuseColor.rgb=mix(diffuseColor.rgb,rc,rk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.97),sn);}
         diffuseColor.rgb*=.88+.16*g1+.12*g2;
         vec2 uv=vec2((vP.x-(${TEX.x0}.))/${TEX.w}.,(vP.z-(${TEX.z0}.))/${TEX.d}.);
         if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
@@ -215,7 +216,7 @@ export function paintGround(full) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = RES; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(RES / TEX.w, RES / TEX.d); x.translate(-TEX.x0, -TEX.z0); x.lineCap = x.lineJoin = 'round'; return x; };
   const c = mk(), m = mk(), r = rng(full.length * 77 + full.charCodeAt(0));
   const under = { pre: '#a98d58', gaul: '#b3935d', rome: '#b9a47c', egypt: '#d3ab68', later: { gaul: '#b3a689', rome: '#c8ad7e', egypt: '#d6b177' }[folk] }[state];
-  c.fillStyle = { greek: '#cdbb93', persia: '#d8b57c' }[own] || under; c.fillRect(TEX.x0, TEX.z0, TEX.w, TEX.d);
+  c.fillStyle = { greek: '#cdbb93', persia: '#d8b57c' }[own] || LAND[own]?.ground[0] || under; c.fillRect(TEX.x0, TEX.z0, TEX.w, TEX.d);
   const { N, L } = EDGES, wob = (a, b) => [(a[0] + b[0]) / 2 + (r() - 0.5) * 2.4, (a[1] + b[1]) / 2 + (r() - 0.5) * 2.4];
   const road = (a, b, w, col, al = 1, straight = false) => { const q = straight ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : wob(a, b); for (const [x, s, ww] of [[m, `rgba(255,255,255,${al * 0.45})`, w * 1.35], [m, `rgba(255,255,255,${al})`, w], [c, col, w]]) { x.strokeStyle = s; x.lineWidth = ww; x.beginPath(); x.moveTo(...a); x.quadraticCurveTo(...q, ...b); x.stroke(); } return q; };
   const blob = (x, z, rr, col, al = 1) => { for (let i = 0; i < 14; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rr * 0.6, s = rr * (0.35 + r() * 0.3); m.fillStyle = `rgba(255,255,255,${al * 0.5})`; m.beginPath(); m.arc(x + Math.cos(a) * d, z + Math.sin(a) * d, s, 0, 7); m.fill(); if (col) { c.fillStyle = col; c.globalAlpha = 0.4; c.beginPath(); c.arc(x + Math.cos(a) * d, z + Math.sin(a) * d, s, 0, 7); c.fill(); c.globalAlpha = 1; } } };
@@ -235,7 +236,7 @@ export function paintGround(full) {
     const slabs = (x, z, w, d, s) => { rect(x, z, w + 0.8, d + 0.8, '#b98f55', 1); for (let i = 0; i < Math.round(w / s); i++) for (let j = 0; j < Math.round(d / s); j++) { c.fillStyle = ['#f3e2ba', '#ead4a2', '#f7ebcd', '#e2c78f'][Math.floor(r() * 4)]; c.fillRect(x - w / 2 + i * s + 0.05, z - d / 2 + j * s + 0.05, s - 0.1, s - 0.1); } };
     slabs(0, 1, 19, 15, 1.5); slabs(0, -9.5, 6, 7, 1.5); slabs(0, 23, 4.5, 11, 1.5); slabs(58, -20, 27, 27, 1.8); for (const [x, z] of [[-24, -17], [22, 11]]) slabs(x, z, 15, 14, 1.4); blob(58, -20, 21, null, 0.7); blob(0, 68, 10, null, 0.8);
   } else if (state === 'later') {
-    const K = { gaul: ['#cbc3b2', '#bcb3a0', '#d8d0c0', '#aea593'], rome: ['#dcc49a', '#cfae7f', '#e6d3ae', '#c69c70'], egypt: ['#ecd6a4', '#dfc286', '#f3e2ba', '#d2b173'], greek: ['#ece4d2', '#ddd2ba', '#f6f0e2', '#cbbfa4'], persia: ['#ecd2a0', '#d9b47c', '#f3e4c2', '#c99f68'] }[own], big = (a, b) => ['W1', 'X1', 'F1', 'F2', 'D'].includes(b) || a === 'W1'; specks(9000, K, 0.26);
+    const K = { gaul: ['#cbc3b2', '#bcb3a0', '#d8d0c0', '#aea593'], rome: ['#dcc49a', '#cfae7f', '#e6d3ae', '#c69c70'], egypt: ['#ecd6a4', '#dfc286', '#f3e2ba', '#d2b173'], greek: ['#ece4d2', '#ddd2ba', '#f6f0e2', '#cbbfa4'], persia: ['#ecd2a0', '#d9b47c', '#f3e4c2', '#c99f68'] }[own] || LAND[own].ground[1], big = (a, b) => ['W1', 'X1', 'F1', 'F2', 'D'].includes(b) || a === 'W1'; specks(9000, K, 0.26);
     blob(0, 2, 20, K[1], 0.9); for (const [x, z] of [[-24, -14], [24, -12], [-23, 10], [23, 12], [0, 20]]) blob(x, z, 13, null, 0.75); blob(0, 68, 11, null, 0.8); blob(58, -20, 17, null, 0.7); if (age > 3) for (let q = 0; q < 34; q++) { const t = -0.6 + q / 33 * (Math.PI + 1.2); blob(Math.cos(t) * 40, -4 - Math.sin(t) * 33, 6, null, 0.5); }
     const lane = (A, B, w) => { road(A, B, w, age === 5 ? '#d8d3c8' : K[3], 1, true); if (age === 5) { c.lineCap = 'butt'; c.strokeStyle = '#5a5e65'; c.lineWidth = w * 0.66; c.lineCap = 'round'; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); return; } const l = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l, g = age === 2 ? 0.82 : 0.6; for (let s = 0; s < l; s += g) for (let t = -w / 2 + g / 2; t < w / 2; t += g) { const o = age > 2 && Math.round(s / g) % 2 ? g / 2 : 0, j = age === 2 ? 0.25 : 0.06, x = A[0] + ux * s - uz * (t + o) + (r() - 0.5) * j, z = A[1] + uz * s + ux * (t + o) + (r() - 0.5) * j; c.fillStyle = K[Math.floor(r() * 4)]; c.beginPath(); c.arc(x, z, g * 0.46, 0, 7); c.fill(); } };
     for (const [a, b] of L) lane(N[a], N[b], big(a, b) ? 4.4 : 5.4); lane(N.W1, [-57, -11], 4.4);

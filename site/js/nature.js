@@ -15,6 +15,13 @@ function treeGeos() {
   k = new Kit(6); k.cyl(0, -0.4, 0, 0.2, 0.3, 2, '#6b4a2e', { seg: 4 }); k.ball(0, 3.4, 0, 1.9, '#6ba03c', { det: 0, sy: 0.95 }).ball(0.9, 2.8, 0.4, 1.3, '#6ba03c', { det: 0 }); tone(k, 1.4, 5.2); G.farOak = k.build(0);
   k = new Kit(7); for (let i = 0; i < 3; i++) k.cone(0, 0.7 + i * 1.6, 0, 1.7 - i * 0.42, 2.6, '#3f7f42', { seg: 6 }); tone(k, 0.4, 6); G.farFir = k.build(0);
   k = new Kit(13); palm(k, 0, 0, 6.4); tone(k, 3, 7.4); G.palm = k.build(0); k = new Kit(14); farPalm(k); tone(k, 3, 7); G.farPalm = k.build(0);
+  G.farBirch = G.farOak; // arbres des peuples ajoutés
+  k = new Kit(15); k.beam([0, -0.4, 0], [0.25, 2.2, 0], 0.26, '#5a4038', { r2: 0.18, seg: 6 }); for (const [x, y, z, r] of [[0, 4.1, 0, 1.45], [1.35, 3.4, 0.4, 1.1], [-1.25, 3.5, 0.3, 1.15], [0.2, 3.3, -1.25, 1.05], [0, 3.1, 1.3, 1]]) { k.beam([0.2, 2, 0], [x * 0.8, y - 0.3, z * 0.8], 0.1, '#5a4038', { r2: 0.05, seg: 4 }); k.rock(x, y, z, r, '#f4b4cc', { soft: 1, jit: 0.05, sy: 0.74 }); } tone(k, 0.4, 5.4); G.sakura = k.build(0);
+  k = new Kit(16); k.cyl(0, -0.4, 0, 0.18, 0.28, 2, '#5a4038', { seg: 4 }).ball(0, 3.3, 0, 1.9, '#f0a8c4', { det: 0, sy: 0.8 }).ball(0.9, 2.8, 0.4, 1.3, '#f4b8d0', { det: 0 }); tone(k, 0.2, 5); G.farSakura = k.build(0);
+  k = new Kit(17); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 0.25 + i * 0.09, x = Math.cos(a) * q, z = Math.sin(a) * q, h = k.rand(4.6, 7), bx = x * 2.1, bz = z * 2.1; for (let j = 0; j < 4; j++) k.beam([x + (bx - x) * (j / 4) ** 2, -0.4 + (h + 0.4) * j / 4, z + (bz - z) * (j / 4) ** 2], [x + (bx - x) * ((j + 1) / 4) ** 2, -0.4 + (h + 0.4) * (j + 1) / 4, z + (bz - z) * ((j + 1) / 4) ** 2], 0.075, j % 2 ? '#8fb04a' : '#7fa03e', { seg: 5, r2: 0.06 }); for (let j = 0; j < 7; j++) { const t = 0.5 + j * 0.08, b = k.rand(0, 6.28), X = x + (bx - x) * t * t, Z = z + (bz - z) * t * t, y = h * t, l = k.rand(0.7, 1.1), u = Math.cos(b), v = Math.sin(b); for (const s of [1, -1]) k.tri([X - v * 0.16 * s, y, Z + u * 0.16 * s], [X + v * 0.16 * s, y, Z - u * 0.16 * s], [X + u * l, y - 0.25, Z + v * l], '#8fbf48'); } } tone(k, 0, 6.5); G.bamboo = k.build(0);
+  k = new Kit(18); for (let i = 0; i < 4; i++) { const a = i * 1.7, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5; k.cyl(x, -0.4, z, 0.07, 0.09, 4, '#7fa03e', { seg: 3 }).ball(x * 1.5, 4.4, z * 1.5, 1, '#86b444', { det: 0, sy: 1.6 }); } tone(k, 0, 6.4); G.farBamboo = k.build(0);
+  k = new Kit(19); k.cyl(0, -0.4, 0, 0.2, 0.34, 2.8, '#6b4a36', { seg: 6 }); for (const [x, y, z, r, c] of [[0, 4.6, 0, 1.55, '#e8862e'], [1.05, 3.7, 0.5, 1.15, '#d9582a'], [-1.05, 3.8, 0.2, 1.2, '#f0a83a'], [0.1, 3.5, -1.1, 1.1, '#d9582a'], [-0.1, 3.4, 1.15, 1.05, '#e8862e']]) k.rock(x, y, z, r, c, { soft: 1, jit: 0.05, sy: 0.9 }); tone(k, 1, 6); G.maple = k.build(0);
+  k = new Kit(20); k.cyl(0, -0.4, 0, 0.2, 0.3, 2, '#6b4a2e', { seg: 4 }); k.ball(0, 3.4, 0, 1.8, '#e0802e', { det: 0, sy: 0.95 }).ball(0.9, 2.8, 0.4, 1.3, '#d9602a', { det: 0 }); tone(k, 0.6, 5.2); G.farMaple = k.build(0);
   k = new Kit(8); k.rock(0, 0.2, 0, 1, '#aca497', { jit: 0.02 }); G.rock = k.build(0);
   k = new Kit(9); for (let i = 0; i < 6; i++) { const a = i * 1.05, l = k.rand(0.4, 0.8); k.tri([Math.cos(a) * 0.08 - 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.08 + 0.06, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.35, l, Math.sin(a) * 0.35], '#9ccb4e'); } tone(k, -0.2, 0.7); G.tuft = k.build(0);
   k = new Kit(10); for (let i = 0; i < 8; i++) { const a = i * 0.8, x = Math.cos(a) * 0.3, z = Math.sin(a) * 0.3, h = k.rand(1.1, 1.9); k.beam([x, -0.4, z], [x * 1.5, h, z * 1.5], 0.035, '#7d9a3c', { seg: 3 }); if (i % 2) k.beam([x * 1.4, h * 0.85, z * 1.4], [x * 1.55, h * 1.12, z * 1.55], 0.08, '#7a4f2a', { seg: 5 }); } G.reed = k.build(0);
@@ -57,6 +64,7 @@ export function buildNature(scene, mat, light) {
   }
   const put = (im, t, i) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.ry; o.scale.setScalar(Math.max(1e-4, t.s * t.c)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); };
   return {
+    flora(f) { for (const { im, arr } of list) im.geometry = G[f?.[arr[0].kind] || arr[0].kind]; },
     count: items.length, show(d) { for (const { im } of list) im.visible = d < 900 && (d < 240 || im.castShadow); },
     set(bit) { for (const { im, arr } of list) { arr.forEach((t, i) => { t.c = t.mask & bit && !t.cut && !cleared.at(t.x, t.z) ? 1 : 0; put(im, t, i); }); im.instanceMatrix.needsUpdate = true; } },
     // arbres et rochers encore debout près d'un point
@@ -66,11 +74,11 @@ export function buildNature(scene, mat, light) {
 }
 
 /* ---------- forêts du grand monde, semées par cellules autour de la caméra ---------- */
-const CS = 64, KINDS = ['oak', 'fir', 'birch', 'rock', 'farOak', 'farFir', 'tuft', 'flower', 'palm', 'farPalm'];
+const CS = 64, KINDS = ['oak', 'fir', 'birch', 'rock', 'farOak', 'farFir', 'tuft', 'flower', 'palm', 'farPalm', 'farBirch'];
 export class Wild {
   constructor(scene, mat, light) {
-    const G = treeGeos(); this.cells = new Map(); this.light = light; this.cap = light ? { near: 560, far: 5600, bit: 1700 } : { near: 1100, far: 10500, bit: 3600 }; this.im = {}; this.last = null;
-    for (const k of KINDS) { const n = k.startsWith('far') ? this.cap.far : k === 'tuft' || k === 'flower' ? this.cap.bit : this.cap.near, m = new T.InstancedMesh(G[k], mat, n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.frustumCulled = false; m.count = 0; m.castShadow = ['oak', 'fir', 'birch', 'rock', 'palm'].includes(k); m.receiveShadow = m.castShadow; scene.add(m); this.im[k] = m; }
+    const G = this.G = treeGeos(); this.cells = new Map(); this.light = light; this.cap = light ? { near: 560, far: 5600, bit: 1700 } : { near: 1100, far: 10500, bit: 3600 }; this.im = {}; this.last = null;
+    for (const k of KINDS) { const n = k === 'farBirch' ? this.cap.far * 0.4 : k.startsWith('far') ? this.cap.far : k === 'tuft' || k === 'flower' ? this.cap.bit : this.cap.near, m = new T.InstancedMesh(G[k], mat, n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.frustumCulled = false; m.count = 0; m.castShadow = ['oak', 'fir', 'birch', 'rock', 'palm'].includes(k); m.receiveShadow = m.castShadow; scene.add(m); this.im[k] = m; }
   }
   cell(i, j) {
     const k = i * 1e4 + j; let c = this.cells.get(k); if (c) return c; if (this.left-- <= 0) { this.late = true; return null; }
@@ -82,6 +90,7 @@ export class Wild {
     for (let n = 0; n < 95; n++) { const x = (i + r()) * CS, z = (j + r()) * CS, w = r(), s = 0.7 + r(), a = r() * 6.28; if (Math.hypot(x, z) < 88) continue; const y = height(x, z); if (y < 1.7 || y > 80 || cleared.at(x, z)) continue; b.push([x, y, z, w < 0.06 ? s * 0.9 : s, a, w < 0.06 ? 3 : w < 0.25 ? 7 : 6, Math.floor(w * 40) % 4, w < 0.06 || w - 0.06 < humid(x, z) ? 1 : 0]); }
     c = { t, b }; this.cells.set(k, c); return c;
   }
+  flora(f) { for (const k of KINDS) this.im[k].geometry = this.G[f?.[k] || k]; }
   clear(x, z, r) { for (const k of [...this.cells.keys()]) { const j = ((k % 1e4) + 1.5e4) % 1e4 - 5e3, i = Math.round((k - j) / 1e4); if (x + r > i * CS && x - r < (i + 1) * CS && z + r > j * CS && z - r < (j + 1) * CS) this.cells.delete(k); } this.last = null; }
   near(x, z, r, f) { for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) { const c = this.cells.get(i * 1e4 + j); if (!c) continue; for (const [L, k] of [[c.t, 'bois'], [c.b, 'pierre']]) for (const o of L) if (!o[8] && (k === 'bois' ? !this.dry || o[7] : o[5] === 3) && Math.hypot(o[0] - x, o[2] - z) < r) f(k, o[0], o[1], o[2], o[3], () => { o[8] = 1; this.last = null; }); } }
   update(tx, tz, dist) {
@@ -92,7 +101,7 @@ export class Wild {
     const ci = Math.floor(tx / CS), cj = Math.floor(tz / CS), K = Math.ceil(R2 / CS), list = []; for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) { const d = Math.hypot((ci + i + 0.5) * CS - tx, (cj + j + 0.5) * CS - tz); if (d < R2) list.push([d, ci + i, cj + j]); } list.sort((a, b) => a[0] - b[0]);
     for (const [d, i, j] of list) {
       const c = this.cell(i, j); if (!c) continue; const near = d < R1, step = d < 250 && dist < 420 ? 1 : d < 480 ? 2 : d < 820 ? 3 : 4, big = [0, 1, 1.2, 1.5, 1.8][step];
-      for (let q = 0; q < c.t.length; q += step) { const o = c.t[q]; if (o[8]) continue; if (this.dry) { if (!o[7]) continue; const s = o[3] * (near ? 0.95 : big); put(near ? 'palm' : 'farPalm', [o[0], o[1], o[2], 0, o[4]], s, P[o[6] % 3]); continue; } if (near) put(KINDS[o[5]], o, o[3], P[o[6]]); else put(o[5] === 1 ? 'farFir' : 'farOak', o, o[3] * big, P[o[6]]); }
+      for (let q = 0; q < c.t.length; q += step) { const o = c.t[q]; if (o[8]) continue; if (this.dry) { if (!o[7]) continue; const s = o[3] * (near ? 0.95 : big); put(near ? 'palm' : 'farPalm', [o[0], o[1], o[2], 0, o[4]], s, P[o[6] % 3]); continue; } if (near) put(KINDS[o[5]], o, o[3], P[o[6]]); else put(o[5] === 1 ? 'farFir' : o[5] === 2 ? 'farBirch' : 'farOak', o, o[3] * big, P[o[6]]); }
       if (d < 125 && dist < 230) for (const o of c.b) if (!o[8] && (!this.dry || o[7])) put(KINDS[o[5]], o, o[3], o[5] === 7 ? P[6 + o[6]] : P[o[6]]);
     }
     for (const k of KINDS) { const m = im[k]; m.count = n[k]; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[k] * 16); m.instanceMatrix.needsUpdate = true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n[k] * 3); m.instanceColor.needsUpdate = true; }

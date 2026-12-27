@@ -5,6 +5,8 @@ import * as B from './buildings.js';
 import * as E from './egypt.js';
 import * as G from './greek.js';
 import * as P from './persia.js';
+import { REALM } from './realms.js';
+import { LAND, NEW } from './lands.js';
 import { later } from './later.js';
 import { barracksDef } from './troops.js';
 import { CIVS, ageOf, civOf, kin, stateOf } from './ages.js';
@@ -29,11 +31,11 @@ export const TYPES = [
   ['champ', 'Champ', 0, 2, { pre: [berries, 'Buissons à baies', 'La cueillette, avant les premières semailles.'], gaul: [k => B.wheat(k), 'Champ de blé', 'La moisson nourrit la ville.'], rome: [(k, v) => v % 2 ? B.vineyard(k) : B.wheat(k, 22, 13, false), 'Champ', 'Blé ou vigne, selon la parcelle.'] }],
   ['fete', 'Lieu de fête', 2, 1, { pre: [camp, 'Camp de chasse', 'Deux tentes autour d’un feu.'], gaul: [B.gaulTavern, 'Table du banquet', 'Sanglier à la broche et cervoise.'], rome: [B.thermes, 'Thermes', 'Bassin en plein air et salle chaude.'] }],
   ['tour', 'Tour de guet', 1, 1, { pre: [lookout, 'Poste de guet', 'Pour voir venir les troupeaux.'], gaul: [B.woodTower, 'Tour de bois', 'Un guetteur surveille la plaine.'], rome: [k => B.stoneTower(k), 'Tour de pierre', 'Épaisse, haute et crénelée.'] }],
-  ['caserne', 'Caserne', 0, 1, { pre: barracksDef(null, 0), gaul: barracksDef('gaul', 1), rome: barracksDef('rome', 1), egypt: barracksDef('egypt', 1), greek: barracksDef('greek', 1), persia: barracksDef('persia', 1) }],
+  ['caserne', 'Caserne', 0, 1, { pre: barracksDef(null, 0), gaul: barracksDef('gaul', 1), rome: barracksDef('rome', 1), egypt: barracksDef('egypt', 1), greek: barracksDef('greek', 1), persia: barracksDef('persia', 1), ...Object.fromEntries(NEW.map(c => [c, barracksDef(c, 1)])) }],
   ['grand', 'Merveille', 0, 1, { pre: [ringT, 'Cercle de défenses', 'Le clan entier s’y rassemble.'], gaul: [B.nemeton, 'Bois sacré', 'Un chêne géant et un cercle de pierres.'], rome: [B.amphitheatre, 'Amphithéâtre', 'Deux étages d’arches et des gradins pleins.'] }],
-  ['bois', 'Bûcherons', 0, 1, { pre: [E.lumber.pre, 'Aire de coupe', 'Haches de pierre et troncs débités.'], gaul: [E.lumber.gaul, 'Camp de bûcherons', 'Les troncs s’empilent sous l’abri de chaume.'], rome: [E.lumber.rome, 'Scierie', 'Troncs et planches pour les chantiers.'], egypt: [E.lumber.egypt, 'Chantier de bois', 'Le bois est rare : chaque tronc compte.'], greek: [E.lumber.rome, 'Scierie', 'Du bois pour les trières et les charpentes.'], persia: [E.lumber.egypt, 'Chantier de bois', 'Le cèdre arrive de loin pour les plafonds du palais.'] }],
-  ['pierre', 'Carrière', 0, 1, { pre: [E.quarry.pre, 'Ramassage de pierres', 'Galets, silex et blocs roulés.'], gaul: [E.quarry.gaul, 'Carrière', 'Un treuil de bois pour lever les blocs.'], rome: [E.quarry.rome, 'Carrière', 'Des blocs taillés pour les temples.'], egypt: [E.quarry.egypt, 'Carrière de calcaire', 'Les blocs glissent sur des traîneaux.'], greek: [E.quarry.rome, 'Carrière de marbre', 'Un marbre blanc qui dore au soleil.'], persia: [E.quarry.egypt, 'Carrière de calcaire', 'Un calcaire gris qu’on polit comme un miroir.'] }],
-].map(([id, label, home, vars, st]) => ({ id, label, home, vars, st: { ...st, ...(EG[id] ? { egypt: EG[id], greek: G.DEF[id], persia: P.DEF[id] } : {}) } }));
+  ['bois', 'Bûcherons', 0, 1, { pre: [E.lumber.pre, 'Aire de coupe', 'Haches de pierre et troncs débités.'], gaul: [E.lumber.gaul, 'Camp de bûcherons', 'Les troncs s’empilent sous l’abri de chaume.'], rome: [E.lumber.rome, 'Scierie', 'Troncs et planches pour les chantiers.'], egypt: [E.lumber.egypt, 'Chantier de bois', 'Le bois est rare : chaque tronc compte.'], greek: [E.lumber.rome, 'Scierie', 'Du bois pour les trières et les charpentes.'], persia: [E.lumber.egypt, 'Chantier de bois', 'Le cèdre arrive de loin pour les plafonds du palais.'], ...Object.fromEntries(NEW.map(c => [c, [E.lumber[LAND[c].kin], ...LAND[c].bois]])) }],
+  ['pierre', 'Carrière', 0, 1, { pre: [E.quarry.pre, 'Ramassage de pierres', 'Galets, silex et blocs roulés.'], gaul: [E.quarry.gaul, 'Carrière', 'Un treuil de bois pour lever les blocs.'], rome: [E.quarry.rome, 'Carrière', 'Des blocs taillés pour les temples.'], egypt: [E.quarry.egypt, 'Carrière de calcaire', 'Les blocs glissent sur des traîneaux.'], greek: [E.quarry.rome, 'Carrière de marbre', 'Un marbre blanc qui dore au soleil.'], persia: [E.quarry.egypt, 'Carrière de calcaire', 'Un calcaire gris qu’on polit comme un miroir.'], ...Object.fromEntries(NEW.map(c => [c, [E.quarry[LAND[c].kin], ...LAND[c].pierre]])) }],
+].map(([id, label, home, vars, st]) => ({ id, label, home, vars, st: { ...st, ...(EG[id] ? { egypt: EG[id], greek: G.DEF[id], persia: P.DEF[id], ...Object.fromEntries(NEW.map(c => [c, REALM[c].DEF[id]])) } : {}) } }));
 { const o = ['maison', 'bois', 'champ', 'pierre', 'grenier', 'caserne']; TYPES.sort((a, b) => (o.indexOf(a.id) + 99) % 99 - (o.indexOf(b.id) + 99) % 99 || 0); }
 for (const t of TYPES) for (const c of CIVS) for (let a = 2; a < 6; a++) t.st[stateOf(c, a)] = t.id === 'caserne' ? barracksDef(c, a) : later(c, a, t.id);
 export const TYPE = Object.fromEntries(TYPES.map(t => [t.id, t]));
@@ -44,7 +46,7 @@ const geos = {};
 export function model(id, s, v = 0) {
   const t = TYPE[id], q = v % t.vars, k = `${id}/${s}/${q}`; if (geos[k]) return geos[k];
   const kit = new Kit(q * 37 + id.length * 11 + s.charCodeAt(0)); t.st[s][0](kit, q); const g = kit.build();
-  if (ageOf(s) > 1) { const [w, d, x, z] = FP[id][q % FP[id].length], b = g.boundingBox, f = Math.min(1, 2 * w / (b.max.x - b.min.x), 2 * d / (b.max.z - b.min.z)), mv = (lo, hi, c, r) => Math.max(c - r - lo * f, Math.min(c + r - hi * f, 0)), X = mv(b.min.x, b.max.x, x, w), Z = mv(b.min.z, b.max.z, z, d); if (f < 1 || X || Z) { g.scale(f, f, f).translate(X, 0, Z); g.computeBoundingBox(); g.computeBoundingSphere(); for (const e of kit.em) { e.x = e.x * f + X; e.y *= f; e.z = e.z * f + Z; } } }
+  if (ageOf(s) > 1 || LAND[civOf(s)]) { const [w, d, x, z] = FP[id][q % FP[id].length], b = g.boundingBox, f = Math.min(1, 2 * w / (b.max.x - b.min.x), 2 * d / (b.max.z - b.min.z)), mv = (lo, hi, c, r) => Math.max(c - r - lo * f, Math.min(c + r - hi * f, 0)), X = mv(b.min.x, b.max.x, x, w), Z = mv(b.min.z, b.max.z, z, d); if (f < 1 || X || Z) { g.scale(f, f, f).translate(X, 0, Z); g.computeBoundingBox(); g.computeBoundingSphere(); for (const e of kit.em) { e.x = e.x * f + X; e.y *= f; e.z = e.z * f + Z; } } }
   return (geos[k] = { g, em: kit.em, bb: g.boundingBox });
 }
 
@@ -54,7 +56,7 @@ export function hit(a, b) { const dx = b.x - a.x, dz = b.z - a.z; if (Math.hypot
 export const segRect = (a, b, w) => ({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2, d: w / 2, a: -Math.atan2(b[1] - a[1], b[0] - a[0]) });
 
 /* ---------- routes ---------- */
-export const stoneBridge = s => s !== 'pre' && s !== 'gaul';
+export const stoneBridge = s => s !== 'pre' && !(ageOf(s) === 1 && kin(s) === 'gaul');
 export const kindOf = s => { const a = ageOf(s); return a === 5 ? 3 : a > 2 || (a && kin(civOf(s)) === 'rome') || s === 'gaul2' ? 2 : a ? 1 : 0; }; // terre, pavés, asphalte
 export const forget = s => { for (const k in geos) if (k.split('/')[1] === s) { geos[k].g.dispose(); delete geos[k]; } };
 export const roadKind = { value: 0 };

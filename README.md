@@ -1,1 +1,35 @@
 # jeu-de-civilisations-antiques
+
+« Premiers feux », un jeu 3D de civilisations et de construction de villes, en français. On part d'un campement préhistorique, on choisit son peuple pour toujours et on le mène jusqu'à aujourd'hui.
+
+Dix peuples : Gaulois, Romains, Égyptiens, Grecs, Perses, Indiens, Chinois, Japonais, Vikings, Indiens d'Amérique.
+
+## Lancer le jeu
+
+Le jeu est dans `site/` : une page et des modules JavaScript, sans étape de compilation.
+
+```sh
+cd site && python3 -m http.server 8000
+```
+
+Puis ouvrir http://localhost:8000. Hors de Claude, la partie s'enregistre seulement dans le navigateur ; la synchronisation entre appareils (`site/js/sync.js`) utilise la base de données des artefacts Claude.
+
+## Code
+
+- `main.js` : démarrage, village, interface, sauvegarde
+- `ages.js`, `lands.js` : époques, dates, villes et fiches des peuples
+- `buildings.js`, `later.js` et un fichier par peuple : dessin des bâtiments
+- `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux
+- `eco.js`, `war.js`, `troops.js`, `front.js` : ressources et combats
+- `three.min.js` : Three.js réuni en un fichier (source : `vendor.js`)
+
+## Tests
+
+Les fichiers `.mjs` jouent des parties dans Chromium avec Playwright (à installer à part) et écrivent leurs captures dans `shots/`. Ils se lancent depuis la racine, par exemple :
+
+```sh
+node s1.mjs 9000 suite    # synchronisation entre deux appareils
+bash reg.sh f2 f3 w1      # plusieurs tests à la fois
+```
+
+`t3.mjs` simule l'ancienne synchronisation et signale donc une erreur ; `s1.mjs` le remplace.

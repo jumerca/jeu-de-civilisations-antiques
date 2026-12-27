@@ -1,0 +1,1 @@
+i=0; for f in "$@"; do i=$((i+1)); echo "$f $((10100+i+RANDOM%400*10))"; done | xargs -P 3 -L1 sh -c 's=$(date +%s); timeout 90 node $0.mjs $1 > /tmp/reg-$0.txt 2>&1; echo "$0 code $? $(( $(date +%s)-s ))s"'
