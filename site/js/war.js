@@ -1,7 +1,7 @@
 // Escarmouches : escouades, camps rivaux, combats et raids. Aucun bouton ici, seulement ce qui se passe sur le terrain.
 import * as T from 'three';
 import { Kit, rng } from './kit.js';
-import { height, WATER, HALF, FLAT, addPad, removePad, geo } from './world.js';
+import { height, WATER, HALF, FLAT, addPad, removePad, geo, moved } from './world.js';
 import { rule } from './rules.js';
 import { Empires } from './empires.js';
 import { DECK } from './build.js';
@@ -12,15 +12,22 @@ import { KINDS, BEATS, TEAM, stat, outfit, Crowd, camp as drawCamp, campName, CA
 import { Walls, RAID } from './walls.js';
 import { FORMS, formOf, canSquare, shape, spin, array } from './orders.js';
 
-const SINCE = [0, 0, 1, 1, 2, 2, 3, 3, 4, 5], DIST = [350, 440, 560, 680, 800, 930, 1050, 1170, 1290, 1400], LEVEL = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
+const SINCE = [0, 0, 1, 1, 2, 2, 3, 3, 4, 5], DIST = [350, 440, 560, 680, 800, 930, 1050, 1170, 1290, 1400], LEVEL = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]; // les dix camps de la carte de quatre kilomètres
+for (let i = 0; i < 20; i++) { SINCE.push([0, 1, 1, 2, 2, 3, 3, 4, 4, 5][i % 10]); DIST.push(i < 10 ? 1500 + i * 190 : 3300 + (i - 10) * 210); LEVEL.push([2, 2, 3, 3, 3, 4, 4, 5, 5, 5][i % 10]); }
+const CAMPS = () => geo.size * 10;
 const GUARD = [[], ['pied'], ['pied', 'tir'], ['pied', 'tir', 'monte'], ['pied', 'pied', 'tir', 'monte'], ['pied', 'monte', 'tir', 'monte']], FORCE = [0, 0.7, 0.85, 0.95, 1, 1.12];
 export const MAX = 16, PER = 4, TRAIN = 12, NEAR = 110; // NEAR : soldats dessinés dans le détail
 const ALL_KINDS = [...KINDS, 'siege'], RETREAT = 30, STEADY = 55;
 const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /* ---------- chemins : grille grossière, ponts, gués lents ---------- */
-const C = 16, N = HALF * 2 / C, cellOf = v => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / C))), mid = i => (i + 0.5) * C - HALF;
-const land = new Float32Array(N * N), sea = new Float32Array(N * N); let cost = land; // sea : pour ceux que l'eau n'arrête pas
+let N = 256; const C = 16, cellOf = v => Math.max(0, Math.min(N - 1, Math.floor((v + HALF) / C))), mid = i => (i + 0.5) * C - HALF;
+let land = new Float32Array(N * N), sea = new Float32Array(N * N), cost = land; // sea : pour ceux que l'eau n'arrête pas
+// la grille suit la taille de la carte, et seuls les terrains touchés sont recalculés
+function regrid(all) {
+  const n = HALF * 2 / C; if (n !== N) { N = n; land = new Float32Array(N * N); sea = new Float32Array(N * N); moved.length = 0; return; } if (all || moved.length > 400) { land.fill(0); sea.fill(0); moved.length = 0; return; }
+  for (const [x, z, r] of moved.splice(0)) for (let j = cellOf(z - r - C * 1.5); j <= cellOf(z + r + C * 1.5); j++) for (let i = cellOf(x - r - C * 1.5); i <= cellOf(x + r + C * 1.5); i++) land[j * N + i] = sea[j * N + i] = 0;
+}
 function costAt(i, j) {
   const k = j * N + i; if (cost[k]) return cost[k]; if (i < 2 || j < 2 || i > N - 3 || j > N - 3) return (cost[k] = 1e6); const x = mid(i), z = mid(j), h = height(x, z); let c = 1, s = 0; for (const [a, b] of [[C, 0], [0, C]]) s = Math.max(s, Math.abs(height(x + a, z + b) - h) / C);
   if (h < 1.3 && cost === sea) c += 0.15; else if (h < 1.3) c += h < -3.4 ? 16 : 6; else for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (height(x + a, z + b) < 1.1) { c += 1.5; break; } c += s > 0.9 ? 40 : s > 0.5 ? 9 : s > 0.28 ? 2 : 0; if (Math.abs(x) < 46 && z > -42 && z < 24) c += 3; return (cost[k] = c);
@@ -29,6 +36,7 @@ let fence = null; // les remparts, quand il y en a
 const clearLine = (a, b, by) => { if (fence?.list.length && fence.shut(a[0], a[1], b[0], b[1], by)) return false; const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 7); for (let i = 1; i < n; i++) if (costAt(cellOf(a[0] + (b[0] - a[0]) * i / n), cellOf(a[1] + (b[1] - a[1]) * i / n)) > 2.6) return false; return true; };
 // by : à qui sont ceux qui marchent (null : au joueur, un empire, RAID pour les pillards) ; sans rien, tout le monde ouvre ses portes
 export function route(from, to, links, ford, by) {
+  regrid();
   cost = ford ? sea : land; const F = fence?.list.length ? fence : null, E = F?.edges(C, N, HALF);
   if (clearLine(from, to, by)) return [to]; const S = cellOf(from[1]) * N + cellOf(from[0]), G = cellOf(to[1]) * N + cellOf(to[0]), gi = G % N, gj = (G / N) | 0, best = new Map(), prev = new Map(), heap = [], jump = new Map(), shut = new Set();
   // les mailles d'où l'on voit un point sans buter sur un mur
@@ -37,9 +45,9 @@ export function route(from, to, links, ford, by) {
   if (F) for (const [a, b] of F.doors(by)) { const A = seen(a, 3), B = seen(b, 3); for (const [P, Q, p, q] of [[A, B, a, b], [B, A, b, a]]) for (const [, k] of P) for (const [, g] of Q) { if (!jump.has(k)) jump.set(k, []); jump.get(k).push([g, p, q]); } }
   const push = (f, k) => { let i = heap.push([f, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= f) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t[1]; };
   const near = F ? seen(from, 9) : [], goals = new Set(F ? seen(to, 9).map(q => q[1]) : []); if (!near.length) near.push([0, S]); if (!goals.size) goals.add(G); let end = G; for (const [d, k] of near) { best.set(k, d); push(d, k); } const roots = new Set(near.map(q => q[1]));
-  let n = 0; while (heap.length && n++ < 40000) {
+  let n = 0; while (heap.length && n++ < 40000 * geo.size) {
     const k = pop(); if (goals.has(k)) { end = k; break; } if (shut.has(k)) continue; shut.add(k); const i = k % N, j = (k / N) | 0, g = best.get(k);
-    const go = (q, c, via) => { const d = g + c; if (d < (best.get(q) ?? 1e9)) { best.set(q, d); prev.set(q, [k, via]); push(d + Math.hypot(q % N - gi, ((q / N) | 0) - gj), q); } };
+    const go = (q, c, via) => { const d = g + c; if (d < (best.get(q) ?? 1e9)) { best.set(q, d); prev.set(q, [k, via]); push(d + Math.hypot(q % N - gi, ((q / N) | 0) - gj) * (geo.size > 1 ? 1.25 : 1), q); } };
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) { const I = i + a, J = j + b; if (I >= 0 && J >= 0 && I < N && J < N) { let c = costAt(I, J) * (a && b ? 1.414 : 1); if (E?.size) for (const p of E.get(k * 9 + (a + 1) * 3 + b + 1) || []) c += F.toll(p, by); go(J * N + I, c); } }
     for (const [q, p, r] of jump.get(k) || []) go(q, Math.hypot(r[0] - p[0], r[1] - p[1]) / C, [p, r]);
   }
@@ -50,7 +58,12 @@ export function route(from, to, links, ford, by) {
 export class War {
   constructor(o) { Object.assign(this, o); this.crowd = new Crowd(this.scene, this.mat, 230); this.squads = []; this.camps = []; this.queue = []; this.shots = []; this.falls = []; this.raids = true; this.nextRaid = 300; this.t = 0; this.ids = 1; this.sel = new Set(); this.beat = 0; this.rings = []; this.walls = fence = new Walls(this.scene, this.mat, { age: s => (s ? s.age : this.age), civ: s => (s ? s.civ : this.civ()) }); this.emp = new Empires(this, o.empires); }
   ageFor(s) { return s?.emp ? s.emp.age : this.age; }
-  path(s, to) { return route([s.x, s.z], to, this.links(), s.wade, this.camp(s)); }
+  // ceux qui partent ensemble pour loin suivent la même route : un seul calcul
+  path(s, to) {
+    const by = this.camp(s), l = Math.hypot(to[0] - s.x, to[1] - s.z); if (l < 500) return route([s.x, s.z], to, this.links(), s.wade, by); this.trails = (this.trails || []).filter(q => this.t - q.t < 2 && q.t <= this.t);
+    for (const q of this.trails) if (q.by === by && q.wade === s.wade && q.P.length > 1 && Math.hypot(q.a[0] - s.x, q.a[1] - s.z) < 110 && Math.hypot(q.b[0] - to[0], q.b[1] - to[1]) < 90 && clearLine([s.x, s.z], q.P[0], by) && clearLine(q.P.at(-2), to, by)) return [...q.P.slice(0, -1), to];
+    const P = route([s.x, s.z], to, this.links(), s.wade, by); this.trails.push({ t: this.t, by, wade: s.wade, a: [s.x, s.z], b: to, P }); return P.slice();
+  }
   camp(s) { return s.emp || (s.foe ? RAID : null); } // à qui obéissent les portes
   cut(s, m) { return this.walls.between(s.x, s.z, m.x, m.z, this.camp(s)); } // le pan de mur qui sépare deux escouades
   get all() { return [...this.camps, ...this.emp.seats]; }
@@ -63,14 +76,14 @@ export class War {
   room() { return Math.min(MAX, this.barracks().length * PER) - this.mine.length - this.queue.length; }
   links() { const L = [[[0, 27.5], [0, 53.5]]]; for (const r of this.roads()) if (r.g?.wet) L.push([r.a, r.b]); return L; }
   ground(x, z) { const s = this.surface(x, z), h = height(x, z); if (Math.abs(x) < 2.6 && z > 28 && z < 53) return s; return this.nearRoad(x, z, 2.7) ? Math.max(h, DECK + 0.13) : Math.max(h, WATER - 0.85); }
-  stale() { land.fill(0); sea.fill(0); }
+  stale(all) { regrid(all); }
   gifts(s) { return s?.emp ? rival(s.emp.civ, s.emp.age) : s?.foe ? gift(this.state(), s.foe) : gift(this.state()); } // un empire et le joueur ont leurs technologies, pas les pillards
   tune() { for (const s of this.mine) { const k = s.hp / s.max; s.st = this.stat(s); s.max = s.st.hp * s.force; s.hp = s.max * k; } }
   stat(s) { return stat(s.kind, this.ageFor(s), s.foe || this.civ(), this.gifts(s)); }
   get drill() { return TRAIN * (this.gifts().train || 1); }
 
   /* ----- camps ----- */
-  reset() { this.walls.clear(); this.emp.reset(); for (const c of this.camps) this.raze(c); this.camps = []; this.squads = []; this.queue = []; this.shots = []; this.falls = []; this.sel.clear(); this.nextRaid = rule.first; this.raids = true; this.kills = this.losses = 0; this.stale(); }
+  reset() { this.walls.clear(); this.emp.reset(); for (const c of this.camps) this.raze(c); this.camps = []; this.squads = []; this.queue = []; this.shots = []; this.falls = []; this.sel.clear(); this.nextRaid = rule.first; this.raids = true; this.kills = this.losses = 0; this.stale(true); }
   raze(c) { this.hide(c); removePad(c.pad); }
   hide(c) { if (c.m) { this.scene.remove(c.m); c.m.geometry.dispose(); c.m = null; c.em = []; c.look = ''; } }
   place(x, z, i, own, quiet) {
@@ -80,7 +93,7 @@ export class War {
     for (let tol = 0; tol < 4; tol++) { const r = rng(911 + i * 77 + tol + geo.seed * 1009); for (let q = 0; q < 700; q++) { const a = r() * 6.283, d = DIST[i] * geo.reach * (0.86 + r() * 0.3 + tol * 0.1 * r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) > HALF - 160 || Math.abs(z) > HALF - 160 || this.camps.some(c => Math.hypot(c.x - x, c.z - z) < 260 * geo.reach) || this.emp.seats.some(s => Math.hypot(s.x - x, s.z - z) < 300) || this.towns().some(t => Math.hypot(t.x - x, t.z - z) < 270) || this.placed().some(b => Math.hypot(b.x - x, b.z - z) < 120)) continue; let lo = 99, hi = -99; for (let k = 0; k < 17; k++) { const u = k ? (k > 8 ? 27 : 15) : 0, h = height(x + Math.cos(k * 0.785) * u, z + Math.sin(k * 0.785) * u); lo = Math.min(lo, h); hi = Math.max(hi, h); if (lo < 1.9 || hi - lo > 2.4 + tol * 1.6) break; } if (lo < 1.9 || hi - lo > 2.4 + tol * 1.6 || this.nearRoad(x, z, 30)) continue; return [Math.round(x), Math.round(z)]; } } return null;
   }
   // de nouveaux camps apparaissent à chaque époque
-  grow(quiet) { let n = 0; for (let i = 0; i < SINCE.length; i++) if (SINCE[i] <= this.age && !this.camps.some(c => c.i === i)) { const p = this.site(i); if (p) { this.place(p[0], p[1], i, 0, quiet); n++; } } for (const c of this.camps) if (!c.own) { c.hp = c.max; } this.squads = this.squads.filter(s => !s.foe || s.emp); for (const c of this.camps) c.guards = 0; return n; }
+  grow(quiet) { let n = 0; for (let i = 0; i < CAMPS(); i++) if (SINCE[i] <= this.age && !this.camps.some(c => c.i === i)) { const p = this.site(i); if (p) { this.place(p[0], p[1], i, 0, quiet); n++; } } for (const c of this.camps) if (!c.own) { c.hp = c.max; } this.squads = this.squads.filter(s => !s.foe || s.emp); for (const c of this.camps) c.guards = 0; return n; }
   garrison(c) { return this.age ? GUARD[c.lvl].length : 1; }
   title(c) { return c.home ? 'Votre cité' : c.empire ? this.emp.name(c.empire) : c.own ? 'Avant-poste conquis' : campName(this.civOfCamp(c), this.age, c.i); }
   guard(c) { GUARD[c.lvl].slice(0, this.age ? 9 : 1).forEach((k, i, L) => { if (this.age === 0 && k === 'monte') k = 'tir'; const q = (i - (L.length - 1) / 2) * 11, s = Math.sin(c.ry), o = Math.cos(c.ry), z = 23 + (i % 2) * 5, sq = this.spawn(k, c.x + q * o + z * s, c.z - q * s + z * o, this.civOfCamp(c), FORCE[c.lvl] * rule.foe); sq.camp = c; sq.home = [sq.x, sq.z]; sq.ry = c.ry; }); c.guards = 1; }
@@ -176,13 +189,15 @@ export class War {
     if (!w) return false; if (!s.wall || s.wall.own) { const mate = this.squads.find(q => q !== s && this.camp(q) === by && q.wall && !q.wall.own && near2(q.wall, s) < 26); s.wall = mate ? mate.wall : w; if (s.army) s.emp.breach = s.wall; } return true;
   }
   refill(s) { const n = Math.ceil(s.st.n * s.hp / s.max); while (s.men.length < n) { const i = s.men.length, [x, z] = this.slot(s, i, i + 1); s.men.push({ i, v: Math.floor(Math.random() * 60), x, z, ry: s.ry, cd: Math.random() * 2 }); } }
+  // sur les grandes cartes, une troupe loin de tout ennemi force la marche
+  haste(s, dt) { const e = s.path.at(-1), to = geo.size > 1 && !s.mark && this.t - s.hit > 8 && Math.hypot(e[0] - s.x, e[1] - s.z) > 110 ? 1.2 + geo.size * 0.25 : 1; return (s.pace = (s.pace || 1) + (to - (s.pace || 1)) * Math.min(1, dt * (to > 1 ? 0.6 : 2))); }
   move(s, dt) {
-    const st = s.st; let going = false; if (s.path.length) { const p = s.path[0], dx = p[0] - s.x, dz = p[1] - s.z, d = Math.hypot(dx, dz), h = height(s.x, s.z), wet = h < 0.6 && this.ground(s.x, s.z) < WATER, v = st.v * (wet && !s.wade ? 0.45 : 1) * (s.rout ? 1.2 : formOf(s).v) * (s.raid?.back ? 1.15 : 1), lag = s.men.length ? near2(s.men[0], { x: this.slot(s, s.men[0].i)[0], z: this.slot(s, s.men[0].i)[1] }) : 0; going = true; if (d < v * dt + 0.4) { s.x = p[0]; s.z = p[1]; s.path.shift(); if (!s.path.length && s.order?.type === 'move') { s.turn = s.order.face ?? null; s.order = null; this.arrived?.(s); } } else { const k = this.bump(s, dx / d, dz / d) ? 0 : Math.min(1, 9 / Math.max(9, lag)); s.x += dx / d * v * dt * k; s.z += dz / d * v * dt * k; let a = Math.atan2(dx, dz) - s.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); s.ry += a * Math.min(1, dt * 3.5); } } else if (s.turn != null && !s.fight) { let a = s.turn - s.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); s.ry += a * Math.min(1, dt * 2.4); if (Math.abs(a) < 0.02) s.turn = null; }
+    const st = s.st; let going = false; if (s.path.length) { const p = s.path[0], dx = p[0] - s.x, dz = p[1] - s.z, d = Math.hypot(dx, dz), h = height(s.x, s.z), wet = h < 0.6 && this.ground(s.x, s.z) < WATER, v = st.v * (wet && !s.wade ? 0.45 : 1) * (s.rout ? 1.2 : formOf(s).v) * (s.raid?.back ? 1.15 : 1) * this.haste(s, dt), lag = s.men.length ? near2(s.men[0], { x: this.slot(s, s.men[0].i)[0], z: this.slot(s, s.men[0].i)[1] }) : 0; going = true; if (d < v * dt + 0.4) { s.x = p[0]; s.z = p[1]; s.path.shift(); if (!s.path.length && s.order?.type === 'move') { s.turn = s.order.face ?? null; s.order = null; this.arrived?.(s); } } else { const k = this.bump(s, dx / d, dz / d) ? 0 : Math.min(1, 9 / Math.max(9, lag)); s.x += dx / d * v * dt * k; s.z += dz / d * v * dt * k; let a = Math.atan2(dx, dz) - s.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); s.ry += a * Math.min(1, dt * 3.5); } } else if (s.turn != null && !s.fight) { let a = s.turn - s.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); s.ry += a * Math.min(1, dt * 2.4); if (Math.abs(a) < 0.02) s.turn = null; }
     if (!s.seen) { s.wait = (s.wait || 0) + dt; if (s.wait < 0.25) return; dt = s.wait; s.wait = 0; } // hors de vue, les hommes suivent par à-coups
-    if (!s.look2 || this.t - s.look2 > 0.5) { s.look2 = this.t; s.near = this.placed().filter(b => Math.abs(b.x - s.x) < 48 && Math.abs(b.z - s.z) < 48).map(b => b.r); for (const e of this.emp.list) if (Math.hypot(e.x - s.x, e.z - s.z) < 160) for (const b of e.b) if (Math.abs(b.x - s.x) < 48 && Math.abs(b.z - s.z) < 48) s.near.push(b.r); }
+    if (!s.look2 || this.t - s.look2 > 0.5) { s.look2 = this.t; s.near = this.placed().filter(b => Math.abs(b.x - s.x) < 48 && Math.abs(b.z - s.z) < 48).map(b => b.r); for (const r of this.houses?.(s.x, s.z, 40) || []) s.near.push(r); for (const e of this.emp.list) if (Math.hypot(e.x - s.x, e.z - s.z) < 160) for (const b of e.b) if (Math.abs(b.x - s.x) < 48 && Math.abs(b.z - s.z) < 48) s.near.push(b.r); }
     const m = s.mark; if (!m) s.fight = false; const melee = s.fight && st.r < 6; for (const q of s.men) {
       let [x, z, out] = this.slot(s, q.i), face = s.ry + out, stop = 0.25; if (melee) { if (m.pad && m.wall) { const u = m.wall.u, n = Math.sign((s.x - m.x) * -u[1] + (s.z - m.z) * u[0]) || 1, a = (q.i / s.men.length - 0.5) * 11, b = 1.7 + (q.i % 4) * 1.2; x = m.x + u[0] * a - u[1] * n * b; z = m.z + u[1] * a + u[0] * n * b; face = Math.atan2(u[1] * n, -u[0] * n); } else if (m.pad) { const a = Math.atan2(s.x - m.x, s.z - m.z) + (q.i / s.men.length - 0.5) * (st.n > 20 ? 2.2 : 3), R = 10 + (q.i % 3) * 1.4; x = m.x + Math.sin(a) * R; z = m.z + Math.cos(a) * R; face = Math.atan2(m.x - q.x, m.z - q.z); } else if (m.men.length) { const o = m.men[q.i % m.men.length], a = q.i * 2.4 + s.id; stop = st.horse ? 1.6 : 0.5; x = o.x + Math.cos(a) * (st.horse ? 2.6 : 1.5); z = o.z + Math.sin(a) * (st.horse ? 2.6 : 1.5); face = Math.atan2(o.x - q.x, o.z - q.z); } } else if (s.fight && m) { if (s.form !== 'carre') face = Math.atan2(m.x - q.x, m.z - q.z); }
-      const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); q.run = d > (going ? 0.05 : 0.35) || going; if (d > stop) { const v = Math.min(d / Math.max(dt, 0.001), st.v * (going ? 1.02 : 0.7) + Math.max(0, d - 2) * 1.3); q.x += dx / d * v * dt; q.z += dz / d * v * dt; if (d > 0.6) face = melee && d < 3 ? face : Math.atan2(dx, dz); }
+      const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); q.run = d > (going ? 0.05 : 0.35) || going; if (d > stop) { const v = Math.min(d / Math.max(dt, 0.001), st.v * (going ? 1.02 * (s.pace || 1) : 0.7) + Math.max(0, d - 2) * 1.3); q.x += dx / d * v * dt; q.z += dz / d * v * dt; if (d > 0.6) face = melee && d < 3 ? face : Math.atan2(dx, dz); }
       for (const r of s.near) { const c = Math.cos(r.a), o = Math.sin(r.a), X = q.x - r.x, Z = q.z - r.z, u = X * c - Z * o, w = X * o + Z * c, W = r.w + 0.5, D = r.d + 0.5; if (Math.abs(u) < W && Math.abs(w) < D) { const a = W - Math.abs(u), b = D - Math.abs(w), U = a < b ? Math.sign(u || 1) * W : u, V = a < b ? w : Math.sign(w || 1) * D; q.x = r.x + U * c + V * o; q.z = r.z - U * o + V * c; } }
       let a = face - q.ry; a = Math.atan2(Math.sin(a), Math.cos(a)); q.ry += a * Math.min(1, dt * 8);
       if (s.fight && st.r > 6 && m && (q.cd -= dt) < 0) { if (st.vol && (s.salvo ?? -9) < this.t) s.salvo = this.t + 3.1; q.cd = st.vol ? Math.max(0.6, s.salvo - this.t) + Math.random() * 0.45 : st.siege ? 4.2 + Math.random() : st.gun ? 3.4 : st.tank ? 2.8 : 1.7 + Math.random() * 1.1; if (s.seen) { const y = this.ground(q.x, q.z), t = m.pad && m.wall ? { men: [], x: m.x + (Math.random() - 0.5) * 6, z: m.z + (Math.random() - 0.5) * 6 } : m.pad ? { men: [], x: m.x + (Math.random() - 0.5) * 18, z: m.z + (Math.random() - 0.5) * 18 } : m; this.fire([q.x + Math.sin(q.ry) * (st.tank ? 4 : st.gun ? 2 : 0.8), y + (st.tank ? 2 : st.gun ? 1.6 : 2), q.z + Math.cos(q.ry) * (st.tank ? 4 : st.gun ? 2 : 0.8)], t, st.siege && !st.ram && this.ageFor(s) < 3 ? 3 : st.gun || st.tank ? 2 : this.ageFor(s) > 3 || (this.ageFor(s) === 3 && s.kind === 'tir') ? 1 : 0); } }

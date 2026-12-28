@@ -32,6 +32,7 @@ En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte
 - `empires.js` : empires rivaux (ville, époques, armées, vagues d'attaque)
 - `walls.js` : remparts, portes, brèches et leur allure par peuple et par époque
 - `fog.js` : brouillard de guerre, éclaireur
+- `suburb.js` : faubourgs qui poussent autour des villes
 - `three.min.js` : Three.js réuni en un fichier (source : `vendor.js`)
 
 ## Tests
@@ -52,6 +53,7 @@ node v1.mjs 9024 debut    # villageois, réserves, sauvegarde (aussi : mine, mar
 node v2.mjs 9025 filons   # filons d'or sur les six territoires (aussi : mines 3, troupes 2, vitesse)
 node t7.mjs 9026 suite    # technologies (aussi : panneau, regles, ancien, ecoles 2)
 node x1.mjs 9027 murs     # remparts et brouillard (aussi : brume, regles, assaut, defense, trous, ancien, vitesse, allures 2)
+node m1.mjs 9028 regles 2 # grandes cartes et faubourgs (aussi : empreinte, ancienne, etendre, creer, terres, rivale, ville rome5 18, carte ile 3)
 node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 

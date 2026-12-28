@@ -1,10 +1,10 @@
 // L'accueil : continuer, créer une partie, retrouver les anciennes, réglages. Les règles du jeu n'en savent rien.
 import { CIVS, CIV, LAST, info, epoch, stateOf, civOf, ageOf, townName, STATES } from './ages.js';
 import { GIFT } from './gifts.js';
-import { LANDS, preview } from './world.js';
+import { LANDS, SIZES, preview } from './world.js';
 import { LEVELS, about, stockAt } from './rules.js';
 import { room, word } from './eco.js';
-import { RIVALS } from './empires.js';
+import { RIVALS, most } from './empires.js';
 const $ = id => document.getElementById(id), KEPT = 'premiers-feux-parties', LAST_PICK = 'premiers-feux-choix', FULL = 12, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, tick = () => new Promise(r => setTimeout(r));
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const people = c => CIV[c].name.replace(/^Les /, ''), date = t => (t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
@@ -15,8 +15,8 @@ export const keepAside = json => { const L = kept(); return L.length < FULL && w
 
 // o : { blank(), pack(), launch(json), resume(), gifts(civ), say(texte), quality(q), art }
 export function home(o) {
-  const body = document.body, pick = { civ: 'gaul', land: 'pays', seed: 0, age: 0, mode: 'histoire', level: 'normal', raids: true, fog: true, foes: 2, ...read(LAST_PICK, {}) }; let sure = '', drawn = 0, busy = false;
-  if (!CIVS.includes(pick.civ)) pick.civ = 'gaul'; if (!Object.hasOwn(LANDS, pick.land)) pick.land = 'pays'; if (!Object.hasOwn(LEVELS, pick.level)) pick.level = 'normal'; pick.foes = Math.min(RIVALS, Math.max(0, pick.foes | 0)); pick.age = Math.min(LAST, Math.max(0, pick.age | 0));
+  const body = document.body, pick = { civ: 'gaul', land: 'pays', seed: 0, age: 0, mode: 'histoire', level: 'normal', raids: true, fog: true, foes: 2, size: 2, ...read(LAST_PICK, {}) }; let sure = '', drawn = 0, busy = false;
+  if (!CIVS.includes(pick.civ)) pick.civ = 'gaul'; if (!Object.hasOwn(LANDS, pick.land)) pick.land = 'pays'; if (!Object.hasOwn(LEVELS, pick.level)) pick.level = 'normal'; if (!SIZES[pick.size]) pick.size = 2; pick.size = +pick.size; pick.foes = Math.min(most(pick.size), Math.max(0, pick.foes | 0)); pick.age = Math.min(LAST, Math.max(0, pick.age | 0));
   const panels = ['creer', 'parties', 'apprendre', 'reglages'], open = id => { for (const p of panels) $(p).hidden = p !== id; $('accueil').inert = !!id; if (id) { $(id).querySelector('.corps').scrollTop = 0; $(id).querySelector('.retour').focus({ preventScroll: true }); } else sure = ''; };
   for (const p of panels) $(p).querySelector('.retour').onclick = () => open('');
   addEventListener('keydown', e => { if (e.key === 'Escape' && !busy) open(''); });
@@ -25,7 +25,7 @@ export function home(o) {
     c.classList.toggle('fort', !blank); $('nouvelle').classList.toggle('fort', blank); $('charger').disabled = !n; $('charger').querySelector('small').textContent = n ? `${n} partie${n > 1 ? 's' : ''} gardée${n > 1 ? 's' : ''} sur cet appareil` : 'Aucune autre partie gardée'; if (!$('parties').hidden) list();
   }
   // un seul choix possible dans un groupe : [clé, bouton]
-  const group = (id, items, key, make) => { const box = $(id); box.replaceChildren(...items.map(v => { const b = el('button'); b.setAttribute('role', 'radio'); b.dataset.v = v; make(b, v); b.onclick = () => { pick[key] = v; show(); }; return b; })); };
+  const group = (id, items, key, make) => { const box = $(id); box.replaceChildren(...items.map(v => { const b = el('button'); b.setAttribute('role', 'radio'); b.dataset.v = v; make(b, v); b.onclick = () => { pick[key] = v; if (key === 'size') { pick.foes = Math.min(most(+v), pick.foes); maps(); } show(); }; return b; })); };
 
   /* ----- nouvelle partie ----- */
   group('choixPeuple', CIVS, 'civ', (b, c) => { const i = new Image(); i.src = `${c}.jpg`; i.alt = ''; i.loading = 'lazy'; const t = el('b', '', people(c)); const sv = $(c).querySelector('svg').cloneNode(true); b.append(i, sv, t, el('small', '', GIFT[c].sum)); });
@@ -33,14 +33,16 @@ export function home(o) {
   group('choixEpoque', [0, 1, 2, 3, 4, 5], 'age', b => b.append(el('b')));
   group('choixMode', ['histoire', 'libre'], 'mode', (b, m) => b.append(el('b', '', m === 'libre' ? 'Construction libre' : 'Histoire'), el('small', '', m === 'libre' ? 'Tout est gratuit, et on change d’époque quand on veut.' : 'On récolte, on remplit des objectifs, on avance d’époque en époque.')));
   group('choixNiveau', Object.keys(LEVELS), 'level', (b, l) => b.append(el('b', '', LEVELS[l].name)));
-  group('choixRivaux', [0, 1, 2, 3], 'foes', (b, n) => b.append(el('b', '', n ? String(n) : 'Aucun')));
-  async function maps() { const me = ++drawn; for (const b of $('choixPays').children) { await tick(); if (me !== drawn) return; const c = b.firstChild; preview(c, b.dataset.v, pick.seed); const x = c.getContext('2d'); x.beginPath(); x.arc(80, 80, 5, 0, 7); x.fillStyle = '#c8281e'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); } }
+  group('choixTaille', Object.keys(SIZES), 'size', (b, n) => b.append(el('b', '', SIZES[n][0]), el('small', '', `${SIZES[n][1]} km`)));
+  group('choixRivaux', Array.from({ length: RIVALS + 1 }, (_, i) => i), 'foes', (b, n) => b.append(el('b', '', String(n))));
+  async function maps() { const me = ++drawn; for (const b of $('choixPays').children) { await tick(); if (me !== drawn) return; const c = b.firstChild; preview(c, b.dataset.v, pick.seed, +pick.size); const x = c.getContext('2d'); x.beginPath(); x.arc(80, 80, 5, 0, 7); x.fillStyle = '#c8281e'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); } }
   const start = () => stateOf(pick.civ, pick.age);
   function show() {
-    for (const [id, k] of [['choixPeuple', 'civ'], ['choixPays', 'land'], ['choixEpoque', 'age'], ['choixMode', 'mode'], ['choixNiveau', 'level'], ['choixRivaux', 'foes']]) for (const b of $(id).children) b.setAttribute('aria-checked', b.dataset.v === String(pick[k]));
+    for (const [id, k] of [['choixPeuple', 'civ'], ['choixPays', 'land'], ['choixEpoque', 'age'], ['choixMode', 'mode'], ['choixNiveau', 'level'], ['choixRivaux', 'foes'], ['choixTaille', 'size']]) for (const b of $(id).children) b.setAttribute('aria-checked', b.dataset.v === String(pick[k]));
     const c = pick.civ, L = LANDS[pick.land], s = start(), free = pick.mode === 'libre'; $('creer').style.setProperty('--acc', CIV[c].color); $('detailPeuple').replaceChildren(el('b', '', CIV[c].path), el('p', '', CIV[c].text), ...o.gifts(c));
     { const t = el('div', 'puces'); t.append(...L.good.map(x => el('span', 'plus', x)), ...L.bad.map(x => el('span', 'moins', x))); $('detailPays').replaceChildren(el('b', '', L.name), el('p', '', L.text), t); } $('relief').value = pick.seed;
     [...$('choixEpoque').children].forEach((b, i) => { b.firstChild.textContent = epoch(c, i); }); $('detailEpoque').textContent = pick.age ? `${info(s).date}. Vous partez d’une petite ville de cette époque, avec les réserves qui vont avec.` : `${info(s).date}. ${CIV[c].name} n’ont encore qu’un campement : leurs forces jouent dès l’Antiquité.`;
+    for (const b of $('choixRivaux').children) b.hidden = +b.dataset.v > most(+pick.size); $('detailTaille').textContent = `${['', 'Les voisins sont proches, les guerres arrivent vite.', 'De longues marches, de la place pour plusieurs grandes villes et jusqu’à cinq rivaux.', 'Un continent à explorer : trente camps, cent filons d’or, des rivaux très loin.'][pick.size]}`;
     $('nomVille').placeholder = townName(0, s); $('blocNiveau').hidden = free; $('detailNiveau').textContent = about(pick.level); $('avecRaids').checked = pick.raids; $('avecBrume').checked = pick.fog; $('detailRivaux').textContent = +pick.foes ? `${+pick.foes > 1 ? 'Ils fondent leurs villes' : 'Il fonde sa ville'} loin de la vôtre, ${+pick.foes > 1 ? 'grandissent, changent d’époque et vous attaquent' : 'grandit, change d’époque et vous attaque'}. Pour gagner : prendre ${+pick.foes > 1 ? 'toutes leurs capitales' : 'sa capitale'}, ou garder une merveille debout dix minutes à la dernière époque. Si le centre de votre cité tombe, c’est perdu.` : 'Vous bâtissez sans adversaire de votre taille, et la partie n’a pas de fin.';
     const S = stockAt(pick.level, s, room(s)); $('depart').replaceChildren(el('span', '', free ? 'Ressources illimitées' : 'Réserves de départ'), ...(free ? [] : S.map((v, i) => { const b = el('b'); b.innerHTML = `<svg role="img" aria-label="${word(i, 2)}"><use href="#r${i}"/></svg>`; b.append(v.toLocaleString('fr')); return b; }))); $('commencer').textContent = sure === 'neuve' ? 'Commencer quand même' : pick.age ? 'Fonder la cité' : 'Allumer le premier feu';
   }
@@ -51,7 +53,7 @@ export function home(o) {
   $('commencer').onclick = async () => {
     if (busy) return; if (!o.blank() && sure !== 'neuve' && !keepAside(o.pack())) { sure = 'neuve'; o.say(kept().length >= FULL ? `${FULL} parties sont déjà gardées : la partie en cours sera perdue` : 'Impossible de garder la partie en cours : elle sera perdue'); show(); return; }
     const s = start(), nom = $('nomVille').value.replace(/\s+/g, ' ').trim().slice(0, 24), now = Date.now(); write(LAST_PICK, pick); sure = '';
-    await go(JSON.stringify({ v: 1, at: now, e: { s: stockAt(pick.level, s, room(s)), free: pick.mode === 'libre', top: false, t: now, own: true }, civ: pick.civ, state: s, hour: 0, w: { e: +pick.foes, c: [], s: [], q: [], n: LEVELS[pick.level].first, r: pick.raids ? 1 : 0 }, b: [], r: [], t: [], g: [pick.land, pick.seed], d: pick.level, y: [pick.fog ? 1 : 0], nom }));
+    await go(JSON.stringify({ v: 1, at: now, e: { s: stockAt(pick.level, s, room(s)), free: pick.mode === 'libre', top: false, t: now, own: true }, civ: pick.civ, state: s, hour: 0, w: { e: +pick.foes, c: [], s: [], q: [], n: LEVELS[pick.level].first, r: pick.raids ? 1 : 0 }, b: [], r: [], t: [], g: [pick.land, pick.seed, +pick.size], d: pick.level, y: [pick.fog ? 1 : 0], nom }));
   };
 
   /* ----- anciennes parties ----- */

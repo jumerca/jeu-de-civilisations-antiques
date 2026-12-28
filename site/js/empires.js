@@ -9,7 +9,7 @@ import { outfit, kindsOf } from './troops.js';
 import { canSquare } from './orders.js';
 import { segRect } from './build.js';
 
-export const RIVALS = 3;
+export const RIVALS = 5, most = size => (size > 1 ? RIVALS : 3); // une petite carte n'en contient que trois
 const ERA = [0, 9, 24, 38, 52, 64], FULL = 32; // minutes de jeu avant chaque époque, en difficulté normale ; bâtiments d'une ville achevée
 const PLAN = ['maison', 'champ', 'caserne', 'bois', 'maison', 'pierre', 'maison', 'grenier', 'tour', 'maison', 'champ', 'place', 'sacre', 'maison', 'marche', 'maison', 'tour', 'atelier', 'maison', 'champ', 'caserne', 'maison', 'fete', 'maison', 'tour', 'grand', 'maison', 'atelier', 'maison', 'champ', 'tour', 'maison'];
 const ARMY = [1, 3, 4, 6, 7, 8], near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -27,9 +27,9 @@ export class Empires {
 
   /* ----- naissance ----- */
   spot(r) { // le meilleur plateau, loin de vous et des autres
-    let best = null; for (let q = 0; q < 420; q++) { const a = r() * 6.283, d = (900 + r() * 420) * geo.reach, x = Math.cos(a) * d, z = Math.sin(a) * d, gap = Math.min(...this.seats.map(s => Math.hypot(s.x - x, s.z - z)), 1500); if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 230 || gap < 620 * geo.reach) continue; const h = height(x, z); if (h < 2 || h > 60) continue; let ok = 0; for (let k = 0; k < 48; k++) { const R = 12 + (k % 4) * 21, u = k * 0.7854 + (k >> 3), y = height(x + Math.cos(u) * R, z + Math.sin(u) * R), y2 = height(x + Math.cos(u) * R + 7, z + Math.sin(u) * R + 5); if (y > 1.8 && Math.abs(y - h) < 9 && Math.abs(y - y2) < 2.2) ok++; else if (k < 1) ok -= 20; } const score = ok + gap / 200; if (!best || score > best.score) best = { score, x: Math.round(x), z: Math.round(z) }; } return best;
+    let best = null; for (let q = 0; q < 420 * geo.size; q++) { const a = r() * 6.283, d = [0, 900 + r() * 420, 1500 + r() * 1700, 2000 + r() * 2900][geo.size] * geo.reach, x = Math.cos(a) * d, z = Math.sin(a) * d, gap = Math.min(...this.seats.map(s => Math.hypot(s.x - x, s.z - z)), 1500 * geo.size); if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 230 || gap < [0, 620, 950, 1300][geo.size] * geo.reach) continue; const h = height(x, z); if (h < 2 || h > 60) continue; let ok = 0; for (let k = 0; k < 48; k++) { const R = 12 + (k % 4) * 21, u = k * 0.7854 + (k >> 3), y = height(x + Math.cos(u) * R, z + Math.sin(u) * R), y2 = height(x + Math.cos(u) * R + 7, z + Math.sin(u) * R + 5); if (y > 1.8 && Math.abs(y - h) < 9 && Math.abs(y - y2) < 2.2) ok++; else if (k < 1) ok -= 20; } const score = ok + gap / 200 / geo.size * (geo.size > 1 ? 1.5 : 1); if (!best || score > best.score) best = { score, x: Math.round(x), z: Math.round(z) }; } return best;
   }
-  found(n, age) { const seed = Math.floor(Math.random() * 1e6), r = rng(seed), L = CIVS.filter(c => c !== this.w.civ()); for (let i = 0; i < Math.min(RIVALS, n); i++) { const p = this.spot(r); if (!p) break; const civ = L.splice(Math.floor(r() * L.length), 1)[0], e = this.make({ civ, x: p.x, z: p.z, seed: seed + i * 17, age, t: ERA[age] * 60, luck: 0.92 + r() * 0.18, next: (rule.peace + i * rule.war * 0.5) * 60 }); this.build(e, 'chef', true); this.rise(e, true); for (let k = 0; k < Math.ceil(ARMY[age] / 2); k++) this.levy(e); } }
+  found(n, age) { const seed = Math.floor(Math.random() * 1e6), r = rng(seed), L = CIVS.filter(c => c !== this.w.civ()); for (let i = 0; i < Math.min(most(geo.size), n); i++) { const p = this.spot(r); if (!p) break; const civ = L.splice(Math.floor(r() * L.length), 1)[0], e = this.make({ civ, x: p.x, z: p.z, seed: seed + i * 17, age, t: ERA[age] * 60, luck: 0.92 + r() * 0.18, next: (rule.peace + i * rule.war * 0.5) * 60 }); this.build(e, 'chef', true); this.rise(e, true); for (let k = 0; k < Math.ceil(ARMY[age] / 2); k++) this.levy(e); } }
   make(o) { const e = { train: 60, wave: 0, b: [], ...o }; e.ry = Math.atan2(-e.x, -e.z); e.look = rng(e.seed + 5); e.seat = { pad: true, empire: e, own: false, x: e.x, z: e.z, h: height(e.x, e.z), ry: e.ry, hp: 1, max: 1, lvl: 5, hit: -99 }; this.size(e); e.seat.hp = e.seat.max; this.list.push(e); return e; }
   size(e) { const m = Math.round((800 + 350 * e.age) * rule.foe), k = e.seat.hp / e.seat.max; e.seat.max = m; e.seat.hp = m * k; }
   state(e) { return stateOf(e.civ, e.age); }
@@ -48,7 +48,7 @@ export class Empires {
 
   /* ----- les remparts : un anneau autour de la ville, ouvert de deux portes ----- */
   fence(e, quiet) {
-    if (e.fenced || e.age < rule.wall || e.b.length < 9) return; e.fenced = true; const R = 124, n = 14, P = [], W = this.w.walls; for (let i = 0; i < n; i++) { const a = e.ry + (i + 0.5) / n * 6.283; P.push([+(e.x + Math.sin(a) * R).toFixed(1), +(e.z + Math.cos(a) * R).toFixed(1)]); }
+    if (e.fenced || e.age < rule.wall || e.b.length < 9) return; e.fenced = true; const R = 172, n = 18,  P = [], W = this.w.walls; for (let i = 0; i < n; i++) { const a = e.ry + (i + 0.5) / n * 6.283; P.push([+(e.x + Math.sin(a) * R).toFixed(1), +(e.z + Math.cos(a) * R).toFixed(1)]); }
     for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.round(l / 9), at = q => [+(a[0] + (b[0] - a[0]) * q / m).toFixed(1), +(a[1] + (b[1] - a[1]) * q / m).toFixed(1)], ok = q => { const A = at(q), B = at(q + 1), h = height(...A), k = height(...B); return h > -5 && k > -5 && Math.abs(h - k) < 7 && Math.max(Math.abs(B[0]), Math.abs(B[1])) < HALF - 30 && !this.w.placed().some(b => hit(segRect(A, B, 4), b.r)) && !e.b.some(b => hit(segRect(A, B, 3), b.r)) && !this.w.camps.some(c => Math.hypot(c.x - A[0], c.z - A[1]) < 30); }; let from = -1; for (let q = 0; q <= m; q++) { const good = q < m && ok(q); if (good && from < 0) from = q; if (!good && from >= 0) { const A = at(from), B = at(q), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L > 6) W.add(A, B, e, (i === 0 || i === n / 2) && L > 20 ? [L / 2] : []); from = -1; } } }
     if (!quiet) for (const w of W.list) if (w.side === e) { const x = (w.a[0] + w.b[0]) / 2, z = (w.a[1] + w.b[1]) / 2; this.w.cleared(x, z, w.L / 2 + 6); }
   }
@@ -103,7 +103,7 @@ export class Empires {
   }
   get em() { return this.list.flatMap(e => e.b.flatMap(b => b.em)); }
   // le joueur peut-il bâtir ici ?
-  blocks(x, z, r = 0) { return this.list.some(e => (e.seat.own ? e.b.some(b => Math.hypot(b.r.x - x, b.r.z - z) < Math.hypot(b.r.w, b.r.d) + r) : Math.hypot(e.x - x, e.z - z) < 150 + r)); }
+  blocks(x, z, r = 0) { return this.list.some(e => (e.seat.own ? e.b.some(b => Math.hypot(b.r.x - x, b.r.z - z) < Math.hypot(b.r.w, b.r.d) + r) : Math.hypot(e.x - x, e.z - z) < 196 + r)); }
 
   /* ----- sauvegarde ----- */
   save() { return this.list.map(e => ({ c: e.civ, x: e.x, z: e.z, s: e.seed, a: e.age, t: Math.round(e.t), l: +e.luck.toFixed(3), n: Math.round(this.troops(e).some(s => s.army?.go) ? 60 : e.next), w: e.wave, o: e.seat.own ? 1 : 0, h: +(e.seat.hp / e.seat.max).toFixed(3), b: e.b.map(b => [b.id, b.x, b.z, b.a, b.v, +b.r.h.toFixed(2)]), m: e.seat.own ? [] : this.w.walls.save(e), y: e.fenced ? 1 : 0, q: this.troops(e).map(s => [s.kind, +(s.hp / s.max).toFixed(2)]) })); }
