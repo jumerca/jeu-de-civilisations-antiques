@@ -44,6 +44,8 @@ node r1.mjs 9020 assaut   # empires rivaux (aussi : naissance, terres, chute, de
 node r2.mjs 9021          # créer une partie avec trois rivaux
 bash reg.sh f2 f3 w1      # plusieurs tests à la fois
 node d1.mjs 9001 1        # équilibre des combats entre peuples, époque 1
+node b1.mjs 9022 bataille 1 # grandes armées (aussi : formations, cout, gros)
+node b2.mjs 9023 2        # règles des formations, du moral et des engins, époque 2
 node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 

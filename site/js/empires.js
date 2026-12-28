@@ -6,11 +6,12 @@ import { footprint, model, hit } from './build.js';
 import { CIVS, CIV, LAST, ageOf, civOf, stateOf, townName } from './ages.js';
 import { rule } from './rules.js';
 import { outfit, kindsOf } from './troops.js';
+import { canSquare } from './orders.js';
 
 export const RIVALS = 3;
 const ERA = [0, 9, 24, 38, 52, 64], FULL = 32; // minutes de jeu avant chaque époque, en difficulté normale ; bâtiments d'une ville achevée
 const PLAN = ['maison', 'champ', 'caserne', 'bois', 'maison', 'pierre', 'maison', 'grenier', 'tour', 'maison', 'champ', 'place', 'sacre', 'maison', 'marche', 'maison', 'tour', 'atelier', 'maison', 'champ', 'caserne', 'maison', 'fete', 'maison', 'tour', 'grand', 'maison', 'atelier', 'maison', 'champ', 'tour', 'maison'];
-const ARMY = [1, 2, 3, 4, 5, 6], near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ARMY = [1, 3, 4, 6, 7, 8], near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const HOLD = { maison: 110, champ: 70, bois: 90, pierre: 110, grenier: 120, chef: 200, place: 90, sacre: 180, marche: 130, atelier: 120, fete: 140, tour: 260, caserne: 240, grand: 520 }; // solidité des bâtiments
 const area = (id, x, z, a, v) => { const [w, d, i, j] = footprint(id, v), c = Math.cos(a), s = Math.sin(a); return { x: x + i * c + j * s, z: z - i * s + j * c, w, d, a }; };
 const corners = r => { const c = Math.cos(r.a), s = Math.sin(r.a), o = []; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) o.push([r.x + i * r.w * c + j * r.d * s, r.z - i * r.w * s + j * r.d * c]); return o; };
@@ -46,21 +47,21 @@ export class Empires {
 
   /* ----- l'armée ----- */
   troops(e) { return this.w.squads.filter(s => s.emp === e); }
-  room(e) { return clamp(Math.round((ARMY[e.age] + e.wave / 3) * rule.host), 1, 8); } // de plus en plus nombreux à chaque vague
-  levy(e, kind, hp = 1) { const K = kindsOf(this.state(e)), k = K.includes(kind) ? kind : K[Math.floor(e.look() * K.length)], i = this.troops(e).length, q = (i % 4 - 1.5) * 12, f = 27 + Math.floor(i / 4) * 12, s = Math.sin(e.ry), c = Math.cos(e.ry), x = e.x + q * c + f * s, z = e.z - q * s + f * c, u = this.w.spawn(k, x, z, e.civ, rule.foe * 0.95, e); u.home = [x, z]; u.ry = e.ry; u.hp = u.max * hp; this.w.form(u); return u; }
+  room(e) { return clamp(Math.round((ARMY[e.age] + e.wave / 3) * rule.host), 1, 12); } // de plus en plus nombreux à chaque vague
+  levy(e, kind, hp = 1) { const K = kindsOf(this.state(e)), H = this.troops(e), i = H.length, k = K.includes(kind) || (kind === 'siege' && e.age) ? kind : e.age && e.wave && H.filter(s => s.kind === 'siege').length < Math.floor(this.room(e) / 4) ? 'siege' : K[Math.floor(e.look() * K.length)], q = (i % 4 - 1.5) * 15, f = 28 + Math.floor(i / 4) * 13, s = Math.sin(e.ry), c = Math.cos(e.ry), x = e.x + q * c + f * s, z = e.z - q * s + f * c, u = this.w.spawn(k, x, z, e.civ, rule.foe * 0.95, e); u.home = [x, z]; u.ry = e.ry; u.hp = u.max * hp; this.w.form(u); return u; }
   // une vague : d'abord les faubourgs, puis la ville elle-même
   target(e, s) { const L = this.w.placed(), far = e.wave > 2; let best = null, bd = 1e9; for (const b of L) { const d = near2(b, s) + (b.id === 'champ' ? 40 : 0) - (this.siege && b.id === 'grand' ? 900 : 0); if (d < bd) { bd = d; best = b; } } if (best && (!far || bd < 60 || (this.siege && best.id === 'grand'))) return this.hold(best); return this.home; }
   hold(b) { if (!b.tgt) { const m = Math.round((HOLD[b.id] || 100) * (1 + 0.25 * this.w.age)); b.tgt = { pad: true, b, own: false, x: b.r.x, z: b.r.z, h: b.r.h, ry: b.a, hp: m, max: m, hit: -99 }; } return b.tgt; }
   launch(e, all) {
-    const L = this.troops(e).filter(s => !s.army && s.hp > s.max * 0.6), n = all ? L.length : Math.max(1, Math.min(L.length, Math.ceil(this.room(e) * Math.min(1, 0.3 + e.wave * 0.17)))); if (!L.length) return false; e.next = 240; this.before(); e.wave++; e.next = rule.war * 60 * (0.6 + 0.4 * this.alive.length) * (0.85 + Math.random() * 0.3); const P = L.slice(0, n), t = this.target(e, e.seat); for (const s of P) s.army = { go: true, t, raze: 0 }; this.march(e, P, t); return true;
+    const w = this.w, L = this.troops(e).filter(s => !s.army && !s.rout && s.hp > s.max * 0.6), n = all ? L.length : Math.max(1, Math.min(L.length, Math.ceil(this.room(e) * Math.min(1, 0.3 + e.wave * 0.17)))); if (!L.length) return false; e.next = 240; this.before(); e.wave++; e.next = rule.war * 60 * (0.6 + 0.4 * this.alive.length) * (0.85 + Math.random() * 0.3); const P = L.slice(0, n), t = this.target(e, e.seat); for (const s of P) { s.army = { go: true, t, raze: 0 }; w.setForm(s, 'colonne'); } this.march(e, P, t); return true;
   }
   order(s, mine, dt) { // les décisions d'une escouade d'empire, dix fois par seconde
-    const w = this.w, e = s.emp, a = s.army, hurt = w.t - s.hit < 3; let foe = null, fd = 1e9; for (const m of mine) { const d = near2(m, s); if (d < fd) { fd = d; foe = m; } }
+    const w = this.w, e = s.emp, a = s.army, hurt = w.t - s.hit < 3; if (w.t - (s.formed ?? -9) > 5) w.setForm(s, s.mark?.kind === 'monte' && canSquare(s.kind, s.st) ? 'carre' : s.mark || !s.path.length || (a && near2(a.t, s) < 150) ? 'ligne' : 'colonne'); let foe = null, fd = 1e9; for (const m of mine) { const d = near2(m, s); if (d < fd) { fd = d; foe = m; } }
     if (!a) { s.mark = foe && near2(foe, e.seat) < 125 && fd < 130 ? foe : null; if (!s.mark && !s.path.length) { if (Math.hypot(s.x - s.home[0], s.z - s.home[1]) > 6) s.path = near2(s, e.seat) > 140 ? w.path(s, s.home) : [s.home]; else s.ry = e.ry; } if (!s.mark && w.t - s.hit > 8 && s.hp < s.max && near2(s, e.seat) < 90) { s.hp = Math.min(s.max, s.hp + s.max * 0.02 * dt); w.refill(s); } return; }
     if (a.go && (s.hp < s.max * (e.wave > 2 ? 0.12 : 0.28) || (a.raze >= 2 && e.wave < 3))) { a.go = false; s.path = []; s.mark = null; }
     if (!a.go) { s.mark = foe && fd < 14 && hurt ? foe : null; if (!s.mark && !s.path.length) { if (near2(s, e.seat) < 75) { s.army = null; return; } s.path = w.path(s, s.home); } return; }
     if (a.t.b && !w.placed().includes(a.t.b)) { a.raze++; a.t = this.target(e, s); s.path = []; }
-    if (foe && fd < Math.max(34, s.st.r + 4, hurt ? 70 : 0)) { if (s.mark !== foe) s.path = []; s.mark = foe; return; } const d = near2(a.t, s);
+    if (foe && fd < (s.st.siege ? 18 : Math.max(34, s.st.r + 4, hurt ? 70 : 0))) { if (s.mark !== foe) s.path = []; s.mark = foe; return; } const d = near2(a.t, s);
     if (d < 85) { if (s.mark !== a.t) s.path = []; s.mark = a.t; } else { s.mark = null; if (!s.path.length) s.path = w.path(s, [a.t.x + Math.sin(a.t.ry) * 26, a.t.z + Math.cos(a.t.ry) * 26]); }
   }
 
@@ -97,6 +98,6 @@ export class Empires {
   /* ----- sauvegarde ----- */
   save() { return this.list.map(e => ({ c: e.civ, x: e.x, z: e.z, s: e.seed, a: e.age, t: Math.round(e.t), l: +e.luck.toFixed(3), n: Math.round(this.troops(e).some(s => s.army?.go) ? 60 : e.next), w: e.wave, o: e.seat.own ? 1 : 0, h: +(e.seat.hp / e.seat.max).toFixed(3), b: e.b.map(b => [b.id, b.x, b.z, b.a, b.v, +b.r.h.toFixed(2)]), q: this.troops(e).map(s => [s.kind, +(s.hp / s.max).toFixed(2)]) })); }
   load(L, age) {
-    if (typeof L === 'number') return this.found(L, age); for (const o of (Array.isArray(L) ? L : []).slice(0, RIVALS)) { if (!CIVS.includes(o.c)) continue; const e = this.make({ civ: o.c, x: +o.x, z: +o.z, seed: +o.s || 1, age: clamp(o.a | 0, 0, LAST), t: +o.t || 0, luck: +o.l || 1, next: +o.n || 300, wave: o.w | 0 }); for (const [id, x, z, a, v, h] of o.b || []) if (HOLD[id]) this.put(e, id, +x, +z, +a, +v, +h, true); e.seat.own = !!o.o; e.seat.hp = e.seat.max * clamp(+o.h || 0, 0.02, 1); if (!e.seat.own) for (const [k, hp] of (o.q || []).slice(0, 9)) this.levy(e, k, clamp(+hp || 1, 0.05, 1)); }
+    if (typeof L === 'number') return this.found(L, age); for (const o of (Array.isArray(L) ? L : []).slice(0, RIVALS)) { if (!CIVS.includes(o.c)) continue; const e = this.make({ civ: o.c, x: +o.x, z: +o.z, seed: +o.s || 1, age: clamp(o.a | 0, 0, LAST), t: +o.t || 0, luck: +o.l || 1, next: +o.n || 300, wave: o.w | 0 }); for (const [id, x, z, a, v, h] of o.b || []) if (HOLD[id]) this.put(e, id, +x, +z, +a, +v, +h, true); e.seat.own = !!o.o; e.seat.hp = e.seat.max * clamp(+o.h || 0, 0.02, 1); if (!e.seat.own) for (const [k, hp] of (o.q || []).slice(0, 12)) this.levy(e, k, clamp(+hp || 1, 0.05, 1)); }
   }
 }
