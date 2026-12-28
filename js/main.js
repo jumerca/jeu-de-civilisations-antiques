@@ -427,7 +427,7 @@ const bag = L => L.map((v, i) => (v ? `${fr(v)} ${word(i, v)}` : '')).filter(Boo
 const take = L => { eco.s = eco.s.map((v, i) => Math.max(v, Math.min(flow.cap, v + L[i]))); };
 function battle() {
   const ping = new T.Mesh(new T.RingGeometry(0.72, 1, 40).rotateX(-H), new T.MeshBasicMaterial({ transparent: true, depthTest: false, side: T.DoubleSide, fog: false })); ping.visible = false; ping.renderOrder = 4; scene.add(ping);
-  war = new War({ scene, mat, smoke, flame, state: () => state, civ: () => civ, surface: (x, z) => surface(x, z, state), nearRoad, placed: () => placed, roads: () => roads, towns: () => towns, say: toast, changed: () => { recount(); army.refresh(); miniature(); save(); }, cleared: (x, z, r) => { world.dirty(x, z, r); wild.clear(x, z, r); nature.set(bitOf(state)); }, lit: collect,
+  war = new War({ eye: cam.position, scene, mat, smoke, flame, state: () => state, civ: () => civ, surface: (x, z) => surface(x, z, state), nearRoad, placed: () => placed, roads: () => roads, towns: () => towns, say: toast, changed: () => { recount(); army.refresh(); miniature(); save(); }, cleared: (x, z, r) => { world.dirty(x, z, r); wild.clear(x, z, r); nature.set(bitOf(state)); }, lit: collect,
     won: c => { const L = loot(c); take(L); toast(`Camp pris ! Butin : ${bag(L)}`); announceText('Victoire', `${war.posts()} camp${war.posts() > 1 ? 's' : ''} sur ${war.camps.length}`); },
     under: q => { const now = performance.now(); if (!q.home && now - (battle.at || -1e9) < 20000) return; battle.at = now; army.alert(q.home ? 'Le centre de votre cité est attaqué' : `Attaque : ${TYPE[q.b.id].st[state][1].toLowerCase()} en danger`, q); },
     empires: {

@@ -7,11 +7,11 @@ export const word = (i, n) => RES[i] + (i === 2 && n > 1 ? 's' : '');
 // coût [bois, nourriture, pierre] : préhistoire, puis Antiquité
 export const COST = {
   maison: [[25, 0, 0], [30, 0, 15]], bois: [[15, 0, 0], [30, 0, 10]], champ: [[20, 0, 0], [30, 0, 5]], pierre: [[25, 0, 0], [40, 0, 0]], grenier: [[35, 0, 10], [50, 0, 30]], chef: [[50, 30, 20], [80, 60, 80]], place: [[20, 10, 10], [30, 20, 50]],
-  caserne: [[40, 20, 10], [70, 50, 60]], pied: [[20, 30, 0], [30, 50, 10]], tir: [[35, 20, 0], [50, 40, 0]], monte: [[40, 50, 0], [40, 90, 20]],
+  caserne: [[40, 20, 10], [70, 50, 60]], pied: [[20, 30, 0], [30, 50, 10]], tir: [[35, 20, 0], [50, 40, 0]], monte: [[40, 50, 0], [40, 90, 20]], siege: [[90, 30, 40], [110, 40, 50]],
   sacre: [[40, 30, 50], [70, 60, 120]], marche: [[30, 20, 0], [60, 40, 40]], atelier: [[30, 0, 20], [60, 20, 40]], fete: [[30, 40, 0], [50, 80, 50]], tour: [[30, 0, 15], [50, 0, 50]], grand: [[120, 100, 80], [250, 250, 350]],
 };
 export const EFFECT = {
-  caserne: 'Forme et soigne 3 escouades', maison: 'Loge 4 travailleurs', chef: 'Loge 8 travailleurs', grenier: 'Agrandit les réserves', place: 'Toutes les récoltes +5 %', sacre: 'Toutes les récoltes +10 %', marche: 'Rapporte un peu de tout', atelier: 'Bois et pierre +15 %', fete: 'Nourriture +10 %', tour: 'Un peu plus de réserves', grand: 'Toutes les récoltes +30 %',
+  caserne: 'Forme et soigne 4 escouades', maison: 'Loge 4 travailleurs', chef: 'Loge 8 travailleurs', grenier: 'Agrandit les réserves', place: 'Toutes les récoltes +5 %', sacre: 'Toutes les récoltes +10 %', marche: 'Rapporte un peu de tout', atelier: 'Bois et pierre +15 %', fete: 'Nourriture +10 %', tour: 'Un peu plus de réserves', grand: 'Toutes les récoltes +30 %',
 };
 const HAND = 3, PRICE = [1, 1, 1.5, 2.2, 3.2, 4.6], GAIN = [1, 1.5, 2.2, 3.2, 4.7, 6.8], CAP = [[200, 150], [350, 250], [500, 350], [700, 500], [1000, 750], [1500, 1100]];
 export const gain = s => GAIN[ageOf(s)], room = s => Math.round(CAP[ageOf(s)][0] * (gift(s).cap || 1));

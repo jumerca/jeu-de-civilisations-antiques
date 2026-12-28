@@ -11,6 +11,7 @@ import { LAND, NEW } from './lands.js';
 import { parts, LOOK, horse, elephant } from './people.js';
 import { ageOf, civOf, kin, stateOf } from './ages.js';
 import { GIFT } from './gifts.js';
+import { Mass } from './mass.js';
 
 export const KINDS = ['pied', 'tir', 'monte'], BEATS = { pied: 'monte', tir: 'pied', monte: 'tir' };
 const NAMES = {
@@ -21,16 +22,22 @@ const NAMES = {
   greek: [, ['Hoplites', 'Archers', 'Cavaliers'], ['Hommes d’armes', 'Archers', 'Cataphractaires'], ['Piquiers', 'Arquebusiers', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
   persia: [, ['Immortels', 'Archers', 'Cavaliers'], ['Lanciers', 'Archers', 'Cavaliers'], ['Piquiers', 'Mousquetaires', 'Cavaliers'], ['Fantassins', 'Artilleurs', 'Lanciers'], ['Fantassins', 'Artilleurs', 'Blindés']],
 };
-export const kindsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : KINDS);
-export const troopName = (s, kind) => (s === 'pre' ? NAMES.pre[0] : NAMES[civOf(s)][ageOf(s)])[KINDS.indexOf(kind)];
+// engins de siège : béliers, catapultes, trébuchets, puis la grosse artillerie
+const RAMS = new Set(['gaul', 'viking', 'native']); export const ramOf = (civ, a) => a > 0 && (a === 1 || (a === 2 && civ === 'native')) && RAMS.has(civ);
+const SIEGE = [, 'Catapultes', 'Trébuchets', 'Bombardes', 'Mortiers', 'Obusiers lourds'];
+export const kindsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : KINDS), armsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : [...KINDS, 'siege']);
+export const troopName = (s, kind) => kind === 'siege' ? (ramOf(civOf(s), ageOf(s)) ? 'Béliers' : SIEGE[ageOf(s) || 1]) : (s === 'pre' ? NAMES.pre[0] : NAMES[civOf(s)][ageOf(s)])[KINDS.indexOf(kind)];
 // effectif, points de vie, dégâts par seconde, portée, vitesse
-export function stat(kind, a, civ) { const s = base(kind, a), g = a && GIFT[civ]?.[kind]; if (g) for (const k in g) s[k] *= g[k]; return s; }
-function base(kind, a) {
-  if (kind === 'pied') return { n: 12, hp: 120, d: 5, r: a > 3 ? 17 : 3.4, v: 9, gap: 1.7, cols: 4 };
-  if (kind === 'tir') return a > 3 ? { n: 3, hp: 85, d: 4.6, r: 46, v: 8.5, gap: 5.2, cols: 3, gun: 1 } : { n: 10, hp: 85, d: 4.4, r: 31, v: 9, gap: 1.9, cols: 5 };
-  return a > 4 ? { n: 3, hp: 115, d: 6, r: 27, v: 14, gap: 6.4, cols: 3, tank: 1 } : { n: 6, hp: 105, d: 6, r: 4.6, v: 15, gap: 3.6, cols: 3, horse: 1 };
+export function stat(kind, a, civ) { const s = base(kind, a, civ), g = a && GIFT[civ]?.[kind]; if (g) for (const k in g) s[k] *= g[k]; return s; }
+// n hommes, cols de front, gap entre voisins, deep entre rangs ; vol : tir en salves
+function base(kind, a, civ) {
+  if (kind === 'siege') return ramOf(civ, a) ? { n: 2, hp: 190, d: 7, r: 4.6, v: 6.5, gap: 6, deep: 7, cols: 2, siege: 1, ram: 1 } : { n: 3, hp: 90, d: 5.4, r: [0, 46, 50, 54, 60, 66][a], v: 6.2, gap: 6, deep: 6, cols: 3, siege: 1, gun: 1 };
+  if (kind === 'pied') return a ? { n: 36, hp: 120, d: 5, r: a > 3 ? 17 : 3.4, v: 9, gap: 1.3, deep: 1.45, cols: 9, vol: a > 3 ? 1 : 0 } : { n: 12, hp: 120, d: 5, r: 3.4, v: 9, gap: 1.7, deep: 1.8, cols: 4 };
+  if (kind === 'tir') return a > 3 ? { n: 4, hp: 85, d: 4.6, r: 46, v: 8.5, gap: 4.6, deep: 5, cols: 4, gun: 1 } : a ? { n: 30, hp: 85, d: 4.4, r: 31, v: 9, gap: 1.4, deep: 1.6, cols: 10, vol: a > 2 ? 1 : 0 } : { n: 10, hp: 85, d: 4.4, r: 31, v: 9, gap: 1.9, deep: 2, cols: 5 };
+  return a > 4 ? { n: 4, hp: 115, d: 6, r: 27, v: 14, gap: 5, deep: 7, cols: 4, tank: 1 } : { n: MOUNT(civ) ? 6 : 15, hp: 105, d: 6, r: 4.6, v: 15, gap: MOUNT(civ) ? 4 : 2.1, deep: MOUNT(civ) ? 5.6 : 3.7, cols: MOUNT(civ) ? 3 : 5, horse: 1 };
 }
 for (const c of NEW) NAMES[c] = [, ...LAND[c].troops];
+const MOUNT = civ => civ === 'india' || civ === 'egypt'; // éléphants et chars : moins nombreux, plus gros
 export const TEAM = { gaul: '#2b4f9e', rome: '#a8262a', egypt: '#1f7d74', greek: '#3f9ad8', persia: '#7a2f7a' };
 const FELT = { gaul: '#5f7048', rome: '#5a664f', egypt: '#b8a070', greek: '#76805a', persia: '#a8895a' };
 for (const c of NEW) { TEAM[c] = LAND[c].team; FELT[c] = LAND[c].felt; }
@@ -50,6 +57,7 @@ export function outfit(civ, a, kind, foe) {
   else if (a === 3) { I.push(kind === 'tir' ? (e ? 'turban' : 'cap') : e && kind === 'monte' ? 'turban' : 'helmS'); if (kind !== 'tir') I.push('armor'); I.push(kind === 'pied' ? 'pike' : kind === 'tir' ? 'gun' : 'sword'); o.leg = '#e8dcc0'; o.mount = F?.mount; }
   else if (a === 4) { I.push('cap'); o.cap = civ === 'egypt' ? '#b3262a' : civ === 'persia' ? '#2a2c32' : F ? F.cap4 : TEAM[civ]; o.leg = civ === 'gaul' ? '#b03030' : kin(civ) === 'rome' ? '#5a6470' : '#e8dcc0'; I.push(kind === 'pied' ? 'gun' : kind === 'monte' ? (civ === 'gaul' ? 'sword' : 'lance') : 'rod'); if (kind === 'monte' && civ === 'gaul') I.push('armor'); }
   else { o.tunic = o.leg = FELT[civ]; o.helm = TEAM[civ]; I.push('helm5'); if (kind === 'pied') I.push('gun'); }
+  o.engine = kind === 'siege' && a ? (ramOf(civ, a) ? 'ram' : ['', 'cata', 'treb', 'cannon', 'mort', 'howitz'][a]) : ''; o.heavy = kind === 'siege' || (kind === 'tir' && a > 3) || (kind === 'monte' && a > 4); if (o.engine) o.items = o.items.filter(n => !['scutum', 'ovalShield', 'aspis', 'rond', 'pike', 'spear', 'bow', 'sword', 'lance', 'gun', 'xbow'].includes(n)); // engins
   o.shield = foe && !a ? '#3c4550' : TEAM[civ] || '#8a5a38'; return (kits[key] = o);
 }
 
@@ -69,6 +77,12 @@ function gear() {
   one('cannon', k => { for (const s of [-1, 1]) { k.cyl(s * 0.72, 0.72, 0, 0.72, 0.72, 0.12, '#7a5230', { rz: -s * 1.571, seg: 14 }).cyl(s * 0.82, 0.72, 0, 0.16, 0.16, 0.1, D, { rz: -s * 1.571, seg: 8 }); } k.beam([0, 0.75, 0.1], [0, 0.12, -2], 0.13, '#5f7a4f').beam([0, 0.85, -0.7], [0, 1.2, 1.7], 0.21, '#b98a3a', { r2: 0.15, seg: 10 }).ball(0, 0.84, -0.78, 0.22, '#b98a3a', { det: 0 }); });
   one('howitz', k => { for (const s of [-1, 1]) k.cyl(s * 0.8, 0.6, 0, 0.6, 0.6, 0.3, '#24282c', { rz: -s * 1.571, seg: 14 }).beam([s * 0.2, 0.6, 0], [s * 1, 0.1, -2.6], 0.12, '#ffffff'); k.box(0, 0.6, 0.35, 1.8, 1.1, 0.1, '#ffffff').box(0, 0.6, -0.4, 0.7, 0.6, 1.4, '#e6e6e6').beam([0, 1.1, -0.6], [0, 2.1, 3.2], 0.14, '#dddddd', { seg: 10 }).cyl(0, 1.98, 3.1, 0.2, 0.2, 0.34, '#c4c4c4', { rx: 1.3, seg: 8 }); });
   one('tank', k => { for (const s of [-1, 1]) { k.box(s * 1.25, 0.1, 0, 0.62, 0.85, 5, '#3a3e40'); for (let i = 0; i < 6; i++) k.cyl(s * 1.57, 0.5, -1.95 + i * 0.78, 0.33, 0.33, 0.06, '#8c9094', { rz: -s * 1.571, seg: 10 }); k.box(s * 1.25, 0.95, 0, 0.75, 0.1, 5.1, '#ffffff', { jit: 0 }); } k.box(0, 0.45, 0, 2, 0.75, 4.9, '#ffffff', { jit: 0 }); E.bat(k, 0, 1.2, -0.2, 2.2, 0.35, 4, 0.3, '#f2f2f2', { iz: 0.6 }); E.bat(k, 0, 1.5, -0.5, 2, 0.75, 2.6, 0.35, '#ffffff', { iz: 0.5 }); k.beam([0, 1.85, 0.6], [0, 1.95, 3.9], 0.1, '#dcdcdc', { seg: 8 }).cyl(0, 1.95, 3.8, 0.15, 0.15, 0.3, '#c4c4c4', { rx: 1.571, seg: 8 }).cyl(-0.4, 2.25, -0.7, 0.3, 0.32, 0.16, '#e6e6e6', { seg: 10 }).beam([0.7, 2.2, -1.4], [0.7, 3.6, -1.5], 0.02, D, { seg: 3 }); });
+  one('mast', k => k.beam([0, 0, 0], [0, 4.6, 0], 0.05, W, { seg: 4 }).ball(0, 4.66, 0, 0.12, '#e4b83e', { det: 0 }));
+  one('flag', k => { const X = [0, 0.5, 1, 1.5], Z = [0, 0.1, -0.06, 0.08]; for (let i = 0; i < 3; i++) k.quad([X[i], 3.35, Z[i]], [X[i + 1], 3.35, Z[i + 1]], [X[i + 1], 4.5, Z[i + 1]], [X[i], 4.5, Z[i]], i % 2 ? '#ededed' : '#ffffff', { jit: 0 }); });
+  one('ram', k => { for (const s of [-1, 1]) { for (const z of [-1.6, 1.6]) k.cyl(s * 1.05, 0.55, z, 0.55, 0.55, 0.16, '#7a5230', { rz: -s * 1.571, seg: 10 }).beam([s * 0.95, 0.5, z], [s * 0.95, 2.1, z], 0.1, W, { seg: 5 }); k.quad([s * 1.35, 1.75, -2.4], [s * 1.35, 1.75, 2.4], [0, 2.95, 2.4], [0, 2.95, -2.4], '#8a5a38'); } k.beam([0, 1.15, -2.2], [0, 1.15, 3.1], 0.24, '#6e4a2c', { seg: 8 }).cone(0, 1.15, 3.05, 0.3, 0.6, S, { seg: 8, rx: 1.571 }).box(0, 0.5, 0, 1.9, 0.14, 3.8, W); });
+  one('cata', k => { for (const s of [-1, 1]) { k.box(s * 0.8, 0.5, 0, 0.2, 0.26, 3.6, W); for (const z of [-1.2, 1.2]) k.cyl(s * 1, 0.5, z, 0.5, 0.5, 0.14, '#7a5230', { rz: -s * 1.571, seg: 10 }); k.beam([s * 0.75, 0.7, 0.3], [s * 0.6, 2.2, 0.5], 0.1, W, { seg: 5 }); } k.beam([-0.7, 2.2, 0.5], [0.7, 2.2, 0.5], 0.12, W, { seg: 5 }).beam([-0.8, 0.75, -0.2], [0.8, 0.75, -0.2], 0.2, '#e6cf96', { seg: 7 }).beam([0, 0.75, -0.2], [0, 1.9, -2.3], 0.1, '#6e4a2c', { seg: 5 }).cyl(0, 1.85, -2.35, 0.34, 0.2, 0.2, '#6e4a2c', { seg: 8 }).ball(0, 2.1, -2.35, 0.24, '#a39c92', { det: 0 }); });
+  one('treb', k => { for (const s of [-1, 1]) { k.box(s * 1, 0.15, 0, 0.24, 0.26, 4.4, W).beam([s * 1, 0.3, -1.5], [s * 0.45, 4, 0], 0.13, W, { seg: 5 }).beam([s * 1, 0.3, 1.5], [s * 0.45, 4, 0], 0.13, W, { seg: 5 }); } for (const z of [-1.8, 1.8]) k.box(0, 0.12, z, 2.4, 0.2, 0.22, W); k.beam([0, 5.4, 1.5], [0, 0.9, -3.4], 0.14, '#6e4a2c', { seg: 6 }).box(0, 3.4, 1.7, 1.1, 1.3, 0.9, '#7a6a5a').beam([0, 0.9, -3.4], [0, 0.45, -1.6], 0.03, '#f2ead8', { seg: 3 }).ball(0, 0.45, -1.5, 0.3, '#a39c92', { det: 0 }); });
+  one('mort', k => { k.box(0, 0.05, -0.1, 1.7, 0.35, 2.4, '#5a4632'); for (const s of [-1, 1]) k.box(s * 0.62, 0.4, 0, 0.18, 0.7, 1.1, '#4a5a44'); k.beam([0, 0.55, -0.45], [0, 1.9, 0.85], 0.42, '#3a3f46', { r2: 0.46, seg: 10 }).cyl(0, 0.95, -0.05, 0.5, 0.5, 0.16, '#b98a3a', { rx: 0.77, seg: 10 }); });
   one('arrow', k => k.beam([0, 0, -0.5], [0, 0, 0.5], 0.03, '#d9b98a', { seg: 4 }).cone(0, 0, 0.5, 0.07, 0.2, S, { seg: 4, rx: 1.571 }).box(0, -0.05, -0.45, 0.02, 0.12, 0.2, '#f4ead2'));
   one('ball', k => k.ball(0, 0, 0, 0.2, '#2c3036', { det: 0 })); const h = horse(); P.hb = h.b; P.h1 = h.l1; P.h2 = h.l2; const el = elephant(); P.eb = el.b; P.e1 = el.l1; P.e2 = el.l2; return P;
 }
@@ -76,12 +90,12 @@ let PARTS = null; const col = {}, tint = h => (col[h] ||= new T.Color(h)), TWO =
 export class Crowd {
   constructor(scene, mat, max) {
     PARTS ||= { ...parts(), ...gear() }; this.I = {}; this.c = {}; this.cap = {}; this.root = new T.Matrix4(); this.loc = new T.Matrix4(); this.tmp = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(); this.v = new T.Vector3(); this.s = new T.Vector3(); this.one = new T.Vector3(1, 1, 1);
-    for (const n in PARTS) { const N = TWO.has(n) ? max * 2 : max, m = new T.InstancedMesh(PARTS[n], mat, N); m.castShadow = !['hand', 'hair', 'beard', 'arrow', 'ball', 'nemes', 'cap', 'bun', 'bandeau'].includes(n); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, tint('#ffffff')); scene.add(m); this.I[n] = m; this.cap[n] = N; }
+    for (const n in PARTS) { const N = TWO.has(n) ? max * 2 : max, m = new T.InstancedMesh(PARTS[n], mat, N); m.castShadow = !['hand', 'hair', 'beard', 'arrow', 'ball', 'nemes', 'cap', 'bun', 'bandeau'].includes(n); m.frustumCulled = false; m.count = 0; m.visible = false; m.setColorAt(0, tint('#ffffff')); scene.add(m); this.I[n] = m; this.cap[n] = N; } this.mass = new Mass(scene);
   }
-  begin() { for (const n in this.I) this.c[n] = 0; }
+  begin() { this.mass.begin(); for (const n in this.I) this.c[n] = 0; }
   put(n, c, x = 0, y = 0, z = 0, rx = 0, rz = 0) { const i = this.c[n]; if (i >= this.cap[n]) return; this.c[n]++; this.loc.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(rx, 0, rz, 'XYZ')), this.one); this.I[n].setMatrixAt(i, this.tmp.multiplyMatrices(this.root, this.loc)); this.I[n].setColorAt(i, tint(c)); }
   at(x, y, z, ry, rx, rz, S) { this.root.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, rz, 'YXZ')), this.s.set(S, S, S)); }
-  end() { for (const n in this.I) { const m = this.I[n], k = this.c[n]; m.count = k; m.visible = k > 0; if (k) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } }
+  end() { this.mass.end(); for (const n in this.I) { const m = this.I[n], k = this.c[n]; m.count = k; m.visible = k > 0; if (k) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } }
   shot(n, x, y, z, ry, rx) { this.at(x, y, z, ry, rx, 0, 1); this.put(n, '#ffffff'); }
   // pose : 0 attente, 1 marche, 2 corps à corps, 3 tir ; fall de 0 à 1
   man(O, i, x, y, z, ry, pose, t, fall = 0, ride = 0) {
@@ -96,10 +110,14 @@ export class Crowd {
     for (const n of I) { switch (n) { case 'cape': P(n, O.cape, 0, 0, 0, pose === 1 ? 0.3 + Math.sin(w * 2) * 0.08 : 0.05); break; case 'ovalShield': P(n, O.shield, -0.36, 0.68, 0.24); break; case 'aspis': P(n, '#ffffff', -0.36, 0.68, 0.24); break; case 'robe': P(n, O.tunic); break; case 'scutum': P(n, '#ffffff', -0.36, 0.62, 0.28); break; case 'sword': case 'club': P(n, '#ffffff', 0.31, 0.62, 0, aa, 0.1); break; case 'bow': P(n, '#ffffff', -0.31, 0.62, 0, ab, -0.1); break; case 'gun': case 'xbow': P(n, '#ffffff', 0.1, 0.52, 0.3, pose === 3 ? 0 : -0.7); break; case 'spear': case 'pike': case 'lance': case 'rod': P(n, n === 'lance' ? O.tunic : '#ffffff', 0.4, 0.42, 0.28 + push, tilt); break; case 'beard': P(n, ha); break; case 'cap': P(n, O.cap || O.tunic); break; case 'helm5': P(n, O.helm); break; case 'turban': P(n, LAND[O.civ] ? O.shield : '#fbf4e2'); break; case 'rond': P(n, O.shield, -0.36, 0.68, 0.24); break; case 'armorJ': P(n, O.shield); break; case 'pagne': P(n, '#fbf4e2'); break; default: P(n, '#ffffff'); } }
   }
   // un membre d'escouade, monture ou engin compris
-  unit(O, i, x, y, z, ry, pose, t, fall, pitch = 0) {
+  // l'étendard du régiment
+  banner(c, x, y, z, ry, t) { this.at(x, y, z, ry + Math.PI / 2 + Math.sin(t * 1.7 + x) * 0.18, 0, 0, 1); this.put('mast', '#ffffff'); this.put('flag', c); }
+  unit(O, i, x, y, z, ry, pose, t, fall, pitch = 0, low = false) {
+    if (low && !O.heavy) return this.mass.put(O, i, x, y, z, ry, pose, t, fall, pitch); const crew = (q, X, Z, p) => { const c = Math.cos(ry), s = Math.sin(ry), A = [O, i * 2 + q, x + X * c + Z * s, y, z - X * s + Z * c, ry, p, t, fall]; if (low) this.mass.put(...A); else this.man(...A); };
+    if (O.kind === 'siege') { const e = O.engine, k = { ram: 1.05, cata: 1.15, treb: 1.15, cannon: 1.6, mort: 1.25, howitz: 1.55 }[e], kick = pose === 3 ? Math.max(0, Math.sin(t * 1.9 + i * 2)) ** 8 : 0; this.at(x, y - fall * 0.8, z, ry, pitch - kick * 0.08, fall * 0.35, k); this.put(e, e === 'howitz' ? O.tunic : '#ffffff', 0, 0, pose === 2 ? Math.sin(t * 3 + i) * 0.45 : -kick * 0.5); for (const [q, X, Z] of e === 'ram' ? [[0, 1.75, 0.6], [1, -1.75, -0.4], [2, 1.75, -1.9], [3, -1.75, -2.3]] : [[0, 2.3, -1.2], [1, -2.3, -1.6], [2, 0.9, -3.6]]) crew(q, X, Z, pose === 1 ? 1 : 0); return; }
     const a = O.a, car = O.kind === 'monte' && O.civ === 'egypt' && a === 1;
     if (O.kind === 'monte' && a > 4) { this.at(x, y - fall * 0.8, z, ry, pitch, fall * 0.3, 1.02); this.put('tank', O.tunic); return; }
-    if (O.kind === 'tir' && a > 3) { this.at(x, y - fall * 0.6, z, ry, pitch, 0, 1.15); this.put(a === 4 ? 'cannon' : 'howitz', a === 4 ? '#ffffff' : O.tunic); const c = Math.cos(ry), s = Math.sin(ry); for (const [q, X, Z] of [[0, 1.6, -0.9], [1, -1.6, -1.3]]) this.man(O, i * 2 + q, x + X * c + Z * s, y, z - X * s + Z * c, ry, pose === 1 ? 1 : 0, t, fall); return; }
+    if (O.kind === 'tir' && a > 3) { this.at(x, y - fall * 0.6, z, ry, pitch, 0, 1.15); this.put(a === 4 ? 'cannon' : 'howitz', a === 4 ? '#ffffff' : O.tunic); for (const [q, X, Z] of [[0, 1.6, -0.9], [1, -1.6, -1.3]]) crew(q, X, Z, pose === 1 ? 1 : 0); return; }
     if (O.kind !== 'monte' || O.mount === 'foot') return this.man(O, i, x, y, z, ry, pose, t, fall);
     if (O.mount === 'elephant') { const g = Math.sin(t * 6 + i) * (pose === 1 ? 0.42 : pose === 2 ? 0.16 : 0.02), S = 1.12, bob = pose === 1 ? Math.abs(Math.sin(t * 3 + i)) * 0.1 : 0; this.at(x, y + bob - fall * 1.6, z, ry, pitch - (pose === 2 ? Math.max(0, Math.sin(t * 2.4 + i * 1.9)) * 0.12 : 0), fall * 1.1, S); this.put('eb', '#ffffff'); this.put('e1', '#ffffff', 0, 1.15, 0, g); this.put('e2', '#ffffff', 0, 1.15, 0, -g); this.man(O, i, x + Math.sin(ry) * 0.3, y + 2.75 + bob, z + Math.cos(ry) * 0.3, ry, pose, t, fall, 1); return; }
     const g = Math.sin(t * 11 + i) * (pose === 1 ? 0.55 : pose === 2 ? 0.2 : 0.03), up = pose === 1 ? Math.abs(Math.sin(t * 5.5 + i)) * 0.14 : 0, S = 1.15, rear = pose === 2 ? Math.max(0, Math.sin(t * 3.1 + i * 1.9)) * 0.16 : 0, h = COAT[(i * 5 + O.civ.length) % 4];

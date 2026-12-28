@@ -8,7 +8,7 @@ export const GIFT = {
   greek: { sum: 'Savants, bâtisseurs de temples', pass: 0.85, sacre: 1.5, pied: { hp: 1.1 }, y: [1, 1, 0.9] },
   persia: { sum: 'Marchands et archers redoutés', marche: 2, tir: { r: 1.15, d: 1.05 }, cap: 1.1, pied: { d: 0.9 } },
   india: { sum: 'Éléphants de guerre et terres fertiles', y: [1, 1.15, 1], monte: { hp: 1.15, v: 0.8 } },
-  china: { sum: 'Tours puissantes et grandes réserves', tower: 2, cap: 1.25, y: [1, 1.1, 1], cost: { pied: 1.1, tir: 1.1, monte: 1.1 } },
+  china: { sum: 'Tours puissantes et grandes réserves', tower: 2, cap: 1.25, y: [1, 1.1, 1], cost: { pied: 1.1, tir: 1.1, monte: 1.1, siege: 1.1 } },
   japan: { sum: 'Guerriers d’élite, lieux sacrés', pied: { d: 1.25 }, xp: 2, cost: { place: 0.7, sacre: 0.7 }, y: [1, 1, 0.85] },
   viking: { sum: 'Pillards rapides que l’eau n’arrête pas', loot: 1.5, ford: 1, pied: { v: 1.25, d: 1.1 }, y: [1, 0.9, 1] },
   native: { sum: 'Cueilleurs, chasseurs et archers agiles', hand: 2, tir: { r: 1.2, v: 1.15 }, y: [1.1, 1, 0.85] },
