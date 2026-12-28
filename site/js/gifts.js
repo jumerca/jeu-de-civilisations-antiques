@@ -13,7 +13,7 @@ export const GIFT = {
   viking: { sum: 'Pillards rapides que l’eau n’arrête pas', loot: 1.5, ford: 1, pied: { v: 1.25, d: 1.1 }, y: [1, 0.9, 1] },
   native: { sum: 'Cueilleurs, chasseurs et archers agiles', hand: 2, tir: { r: 1.2, v: 1.15 }, y: [1.1, 1, 0.85] },
 };
-const NONE = {}, YES = ['Bois', 'Nourriture', 'Pierre'], STAT = { hp: 'résistance', d: 'attaque', v: 'vitesse', r: 'portée' };
+const NONE = {}, YES = ['Bois', 'Nourriture', 'Pierre', 'Or'], STAT = { hp: 'résistance', d: 'attaque', v: 'vitesse', r: 'portée' };
 export const gift = (s, c = civOf(s)) => (ageOf(s) && GIFT[c]) || NONE;
 export const part = (g, id) => g.cost?.[id] ?? 1;
 const pct = f => `${f > 1 ? '+' : '−'}${Math.abs(Math.round((f - 1) * 100))} %`;
@@ -26,7 +26,7 @@ export function traits(c, name) {
   for (const k of ['pied', 'tir', 'monte']) for (const up of [true, false]) { const t = Object.entries(g[k] || {}).filter(([, f]) => f > 1 === up).map(([q, f]) => `${STAT[q]} ${pct(f)}`).join(', '); if (t) add(`${name(k)} : ${t}`, up); }
   if (g.cost?.pied) add(`Troupes ${pct(g.cost.pied).slice(1)} plus chères`, false); if (g.cost?.grand) add(`Merveille ${pct(g.cost.grand).slice(1)} moins chère`); if (g.cost?.sacre) add(`Places et lieux sacrés ${pct(g.cost.sacre).slice(1)} moins chers`);
   if (g.road) add('Routes et ponts à moitié prix'); if (g.train) add(`Entraînement ${pct(g.train).slice(1)} plus court`); if (g.pass) add(`Changer d’époque coûte ${pct(g.pass).slice(1)} moins cher`); if (g.sacre) add('Lieux sacrés plus rentables : récoltes +15 % au lieu de +10 %');
-  if (g.marche) add('Les marchés rapportent le double'); if (g.fete) add('Les fêtes donnent nourriture +20 % au lieu de +10 %'); if (g.cap) add(`Réserves ${pct(g.cap)}`); if (g.tower) add('Tours deux fois plus fortes, et qui tirent plus loin');
+  if (g.marche) add('Les marchés rapportent le double, avec de meilleurs prix et des caravanes +30 %'); if (g.fete) add('Les fêtes donnent nourriture +20 % au lieu de +10 %'); if (g.cap) add(`Réserves ${pct(g.cap)}`); if (g.tower) add('Tours deux fois plus fortes, et qui tirent plus loin');
   if (g.xp) add('Les escouades gagnent leurs étoiles deux fois plus vite'); if (g.loot) add(`Butin des camps ${pct(g.loot)}`); if (g.ford) add('Les troupes traversent l’eau sans ralentir'); if (g.hand) add('Récolte à la main doublée');
   return [...L.filter(t => t[1]), ...L.filter(t => !t[1])];
 }

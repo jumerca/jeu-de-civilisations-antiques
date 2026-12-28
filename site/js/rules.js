@@ -12,4 +12,4 @@ export const setRule = id => Object.assign(rule, { id: Object.hasOwn(LEVELS, id)
 const pct = f => `${f > 1 ? '+' : '−'}${Math.abs(Math.round((f - 1) * 100))} %`;
 export const about = id => { const L = LEVELS[id]; return id === 'normal' ? 'L’équilibre prévu : récoltes, rivaux et raids au rythme normal. Première attaque d’un empire après un quart d’heure environ.' : `Récoltes ${pct(L.y)}, changements d’époque ${pct(L.pass)}, rivaux ${pct(L.foe)}. Les raids sont ${L.first > 300 ? 'plus rares' : 'plus fréquents'} et volent ${Math.round(L.loot * 100)} % des réserves. Première attaque d’un empire après ${L.peace} minutes environ.`; };
 // réserves de départ selon l'époque ; cap : ce que les greniers contiennent sans rien bâtir
-export const stockAt = (id, s, cap) => (ageOf(s) ? [1, 1, 0.8].map(k => Math.round(cap * LEVELS[id].fill * k / 10) * 10) : [...LEVELS[id].s]);
+export const stockAt = (id, s, cap) => (ageOf(s) ? [1, 1, 0.8, 0.5].map(k => Math.round(cap * LEVELS[id].fill * k / 10) * 10) : [...LEVELS[id].s]);
