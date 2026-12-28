@@ -12,7 +12,7 @@ export const RIVALS = 3;
 const ERA = [0, 9, 24, 38, 52, 64], FULL = 32; // minutes de jeu avant chaque époque, en difficulté normale ; bâtiments d'une ville achevée
 const PLAN = ['maison', 'champ', 'caserne', 'bois', 'maison', 'pierre', 'maison', 'grenier', 'tour', 'maison', 'champ', 'place', 'sacre', 'maison', 'marche', 'maison', 'tour', 'atelier', 'maison', 'champ', 'caserne', 'maison', 'fete', 'maison', 'tour', 'grand', 'maison', 'atelier', 'maison', 'champ', 'tour', 'maison'];
 const ARMY = [1, 3, 4, 6, 7, 8], near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const HOLD = { maison: 110, champ: 70, bois: 90, pierre: 110, grenier: 120, chef: 200, place: 90, sacre: 180, marche: 130, atelier: 120, fete: 140, tour: 260, caserne: 240, grand: 520 }; // solidité des bâtiments
+export const HOLD = { maison: 110, champ: 70, bois: 90, pierre: 110, grenier: 120, chef: 200, place: 90, sacre: 180, savoir: 150, marche: 130, atelier: 120, fete: 140, tour: 260, caserne: 240, grand: 520 }; // solidité des bâtiments
 const area = (id, x, z, a, v) => { const [w, d, i, j] = footprint(id, v), c = Math.cos(a), s = Math.sin(a); return { x: x + i * c + j * s, z: z - i * s + j * c, w, d, a }; };
 const corners = r => { const c = Math.cos(r.a), s = Math.sin(r.a), o = []; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) o.push([r.x + i * r.w * c + j * r.d * s, r.z - i * r.w * s + j * r.d * c]); return o; };
 
