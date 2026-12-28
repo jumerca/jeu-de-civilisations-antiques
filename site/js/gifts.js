@@ -8,7 +8,7 @@ export const GIFT = {
   greek: { sum: 'Savants, bâtisseurs de temples', pass: 0.85, sacre: 1.5, pied: { hp: 1.1 }, y: [1, 1, 0.9] },
   persia: { sum: 'Marchands et archers redoutés', marche: 2, tir: { r: 1.15, d: 1.05 }, cap: 1.1, pied: { d: 0.9 } },
   india: { sum: 'Éléphants de guerre et terres fertiles', y: [1, 1.15, 1], monte: { hp: 1.15, v: 0.8 } },
-  china: { sum: 'Tours puissantes et grandes réserves', tower: 2, cap: 1.25, y: [1, 1.1, 1], cost: { pied: 1.1, tir: 1.1, monte: 1.1, siege: 1.1 } },
+  china: { sum: 'Tours puissantes, grands murs et réserves', tower: 2, wall: 0.6, cap: 1.25, y: [1, 1.1, 1], cost: { pied: 1.1, tir: 1.1, monte: 1.1, siege: 1.1 } },
   japan: { sum: 'Guerriers d’élite, lieux sacrés', pied: { d: 1.25 }, xp: 2, cost: { place: 0.7, sacre: 0.7 }, y: [1, 1, 0.85] },
   viking: { sum: 'Pillards rapides que l’eau n’arrête pas', loot: 1.5, ford: 1, pied: { v: 1.25, d: 1.1 }, y: [1, 0.9, 1] },
   native: { sum: 'Cueilleurs, chasseurs et archers agiles', hand: 2, tir: { r: 1.2, v: 1.15 }, y: [1.1, 1, 0.85] },
@@ -27,7 +27,7 @@ export function traits(c, name) {
   for (const k of ['pied', 'tir', 'monte']) for (const up of [true, false]) { const t = Object.entries(g[k] || {}).filter(([, f]) => f > 1 === up).map(([q, f]) => `${STAT[q]} ${pct(f)}`).join(', '); if (t) add(`${name(k)} : ${t}`, up); }
   if (g.cost?.pied) add(`Troupes ${pct(g.cost.pied).slice(1)} plus chères`, false); if (g.cost?.grand) add(`Merveille ${pct(g.cost.grand).slice(1)} moins chère`); if (g.cost?.sacre) add(`Places et lieux sacrés ${pct(g.cost.sacre).slice(1)} moins chers`);
   if (g.road) add('Routes et ponts à moitié prix'); if (g.train) add(`Entraînement ${pct(g.train).slice(1)} plus court`); if (g.pass) add(`Changer d’époque coûte ${pct(g.pass).slice(1)} moins cher`); if (g.sacre) add('Lieux sacrés plus rentables : récoltes +15 % au lieu de +10 %');
-  if (g.marche) add('Les marchés rapportent le double, avec de meilleurs prix et des caravanes +30 %'); if (g.fete) add('Les fêtes donnent nourriture +20 % au lieu de +10 %'); if (g.cap) add(`Réserves ${pct(g.cap)}`); if (g.tower) add('Tours deux fois plus fortes, et qui tirent plus loin');
+  if (g.marche) add('Les marchés rapportent le double, avec de meilleurs prix et des caravanes +30 %'); if (g.fete) add('Les fêtes donnent nourriture +20 % au lieu de +10 %'); if (g.cap) add(`Réserves ${pct(g.cap)}`); if (g.tower) add('Tours deux fois plus fortes, et qui tirent plus loin'); if (g.wall) add(`Remparts ${pct(g.wall).slice(1)} moins chers`);
   if (g.xp) add('Les escouades gagnent leurs étoiles deux fois plus vite'); if (g.loot) add(`Butin des camps ${pct(g.loot)}`); if (g.ford) add('Les troupes traversent l’eau sans ralentir'); if (g.hand) add('Récolte à la main doublée');
   return [...L.filter(t => t[1]), ...L.filter(t => !t[1])];
 }

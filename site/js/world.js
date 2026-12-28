@@ -90,7 +90,7 @@ export function height(x, z) {
 }
 export const padAt = (x, z, m = 0) => { const L = padsAt(x, z); return L ? L.some(p => pdist(p, x, z) < m) : false; };
 
-export const uni = { night: { value: 0 }, time: { value: 0 }, wave: { value: 1e4 }, texA: { value: null }, texB: { value: null }, dry: { value: 0 }, cold: { value: 0 }, s1: { value: new T.Color(0.66, 0.41, 0.155) }, s2: { value: new T.Color(0.86, 0.62, 0.29) } };
+export const uni = { fow: { value: null }, fowK: { value: 0 }, mist: { value: new T.Color(0.5, 0.55, 0.62) }, night: { value: 0 }, time: { value: 0 }, wave: { value: 1e4 }, texA: { value: null }, texB: { value: null }, dry: { value: 0 }, cold: { value: 0 }, s1: { value: new T.Color(0.66, 0.41, 0.155) }, s2: { value: new T.Color(0.86, 0.62, 0.29) } };
 // près de l'eau, la terre reste verte même au pays du désert
 export const humid = (x, z) => smooth(120, 26, shore(x, z) + (noise(x * 0.02, z * 0.02) - 0.5) * 50);
 
@@ -98,6 +98,19 @@ export const NOISE = `
 float h21(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`;
 
+// brouillard de guerre : les objets d'une zone inconnue ne sont pas dessinés, ceux qu'on ne voit plus s'assombrissent
+export function veil(m) {
+  const before = m.onBeforeCompile, key = before.toString(); m.customProgramCacheKey = () => 'v' + key; m.onBeforeCompile = s => {
+    before(s); s.uniforms.uFow = uni.fow; s.uniforms.uFowK = uni.fowK;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFow;uniform float uFowK;varying float vFow;').replace('#include <project_vertex>', `#include <project_vertex>
+      vFow=1.;if(uFowK>.5){vec4 fo=vec4(0.,0.,0.,1.),fv=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        fo=instanceMatrix*fo;fv=instanceMatrix*fv;
+      #endif
+      fo=modelMatrix*fo;fv=modelMatrix*fv;vFow=textureLod(uFow,fv.xz/${HALF * 2}.+.5,0.).g;if(textureLod(uFow,fo.xz/${HALF * 2}.+.5,0.).r<.5)gl_Position=vec4(2.,2.,2.,1.);}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFow;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=mix(mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11))),gl_FragColor.rgb,.65)*.6,gl_FragColor.rgb,vFow);');
+  }; return m;
+}
 // matériau commun à toutes les constructions : couleur par sommet, grain, lumière des fenêtres la nuit
 export function buildingMaterial() {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
@@ -109,7 +122,7 @@ export function buildingMaterial() {
         float gr=vn(vP.xz*1.7+vP.y*2.3)*.6+vn(vec2(vP.x+vP.z,vP.y)*6.)*.4;diffuseColor.rgb*=.9+.2*gr;if(vGlow>.8&&vGlow<1.5)diffuseColor.rgb*=mix(vec3(.3,.26,.27),vec3(1.),uNight);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*vGlow*(.05+uNight*1.55);');
   };
-  return m;
+  return veil(m);
 }
 
 /* ---------- terrain ---------- */
@@ -123,12 +136,16 @@ export function groundColor(c, x, y, z, ny, map) {
   c.lerp(PAL.sand, smooth(1.85, 1.2, y + q * 0.3)).lerp(PAL.bed, smooth(0.1, -1.2, y));
   const L = padsAt(x, z); if (L) for (const p of L) { const d = pdist(p, x, z) + (q - 0.5) * 1.6; if (d < 3) c.lerp(PAL.dirt, 0.78 * smooth(2.8, 0.4, d)); }
 }
+const MIST = `
+if(uFowK>.5){vec2 fw=texture2D(uFow,vP.xz/${HALF * 2}.+.5).rg;float n1=vn(vP.xz*.021+uT*.012),n2=vn(vP.xz*.07-uT*.02),ex=smoothstep(.35,.7,fw.r+(n1-.5)*.35+(n2-.5)*.15);gl_FragColor.rgb=mix(mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.59,.11))),gl_FragColor.rgb,.65)*.6,gl_FragColor.rgb,fw.g);gl_FragColor.rgb=mix(uMist*(.72+.36*n1+.16*n2),gl_FragColor.rgb,ex);}
+`;
 function terrainMaterial() {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tA: uni.texA, tB: uni.texB, uWave: uni.wave, uDry: uni.dry, uCold: uni.cold, uS1: uni.s1, uS2: uni.s2 });
+    Object.assign(s.uniforms, { tA: uni.texA, tB: uni.texB, uWave: uni.wave, uDry: uni.dry, uCold: uni.cold, uS1: uni.s1, uS2: uni.s2, uFow: uni.fow, uFowK: uni.fowK, uMist: uni.mist, uT: uni.time });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hum;varying vec3 vP;varying float vNy,vHum;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vNy=normal.y;vHum=hum;');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(rk>.01){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)>.55)normal=normalize(mix(normal,fn,rk*.85));}').replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy,vHum;uniform sampler2D tA,tB;uniform float uWave,uDry,uCold;uniform vec3 uS1,uS2;' + NOISE)
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(rk>.01){vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(fn,normal)>.55)normal=normalize(mix(normal,fn,rk*.85));}').replace('#include <common>', '#include <common>\nvarying vec3 vP;varying float vNy,vHum;uniform sampler2D tA,tB;uniform float uWave,uDry,uCold;uniform vec3 uS1,uS2,uMist;uniform sampler2D uFow;uniform float uFowK,uT;' + NOISE)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + MIST)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dv=length(vViewPosition),k1=smoothstep(420.,60.,dv),k2=smoothstep(130.,30.,dv);float g1=mix(.5,vn(vP.xz*2.6),k1),g2=mix(.5,vn(vP.xz*9.),k2);diffuseColor.rgb*=.93+.14*vn(vP.xz*.11);float rk=0.;
         if(uDry>.001&&vP.y>.4){float dn=vn(vP.xz*.013+vn(vP.xz*.004)*3.),rp=vn(vec2(vP.x*.09+vP.z*.05,vP.z*.5+vn(vP.xz*.06)*5.));float ar=uDry*(1.-smoothstep(.25,.8,vHum+(g1-.5)*.35));diffuseColor.rgb=mix(diffuseColor.rgb,mix(uS1,uS2,dn*.65+rp*.35),ar*.96);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,1.,.7),uDry*vHum*(1.-ar));}
@@ -152,10 +169,10 @@ function terrainMaterial() {
 function waterMaterial(env) {
   const m = new T.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uT: uni.time, uNight: uni.night, sky: { value: env.sky }, sun: { value: env.sunDir }, sunC: { value: env.sunCol }, fogC: { value: env.fog }, fogR: { value: env.fogR }, lit: env.lit },
+    uniforms: { uT: uni.time, uNight: uni.night, sky: { value: env.sky }, sun: { value: env.sunDir }, sunC: { value: env.sunCol }, fogC: { value: env.fog }, fogR: { value: env.fogR }, lit: env.lit, uFow: uni.fow, uFowK: uni.fowK, uMist: uni.mist },
     vertexShader: 'attribute float dep;varying float vD;varying vec3 vP;void main(){vD=dep;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: NOISE + `
-      uniform float uT,uNight,lit;uniform vec3 sky,sun,sunC,fogC;uniform vec2 fogR;varying float vD;varying vec3 vP;
+      uniform float uT,uNight,lit,uFowK;uniform sampler2D uFow;uniform vec3 uMist;uniform vec3 sky,sun,sunC,fogC;uniform vec2 fogR;varying float vD;varying vec3 vP;
       float wv(vec2 p){return vn(p*vec2(.45,1.1)+vec2(uT*.7,0.))*.6+vn(p*vec2(1.3,2.4)+vec2(uT*1.1,uT*.25))*.3+vn(p*3.7-vec2(uT*.6,uT*.4))*.14;}
       void main(){
         vec2 p=vP.xz;float dv=length(cameraPosition-vP),kf=smoothstep(900.,90.,dv);float e=.25,h=mix(.5,wv(p),kf);vec3 n=normalize(vec3((wv(p)-wv(p+vec2(e,0.)))*.55*kf,1.*e*2.4,(wv(p)-wv(p+vec2(0.,e)))*.55*kf));
@@ -167,6 +184,7 @@ function waterMaterial(env) {
         float foam=smoothstep(.34,.12,edge)*smoothstep(-.12,.06,edge)*.75;
         c=mix(c,vec3(.95,.98,1.)*(lit*.9+.05),foam);
         float a=smoothstep(-.05,.25,vD)*mix(.72,.96,d);a=max(a,foam*.8);
+        if(uFowK>.5){vec2 fw=texture2D(uFow,vP.xz/${HALF * 2}.+.5).rg;float n1=vn(vP.xz*.021+uT*.012),n2=vn(vP.xz*.07-uT*.02),ex=smoothstep(.35,.7,fw.r+(n1-.5)*.35+(n2-.5)*.15);c=mix(c*.6,c,fw.g);c=mix(uMist*(.72+.36*n1+.16*n2),c,ex);a=mix(1.,a,ex);}
         float fg=smoothstep(fogR.x,fogR.y,length(cameraPosition-vP));c=mix(c,fogC,fg);
         gl_FragColor=vec4(c,a);
         #include <tonemapping_fragment>

@@ -7,6 +7,7 @@ import { CIVS, CIV, LAST, ageOf, civOf, stateOf, townName } from './ages.js';
 import { rule } from './rules.js';
 import { outfit, kindsOf } from './troops.js';
 import { canSquare } from './orders.js';
+import { segRect } from './build.js';
 
 export const RIVALS = 3;
 const ERA = [0, 9, 24, 38, 52, 64], FULL = 32; // minutes de jeu avant chaque époque, en difficulté normale ; bâtiments d'une ville achevée
@@ -36,7 +37,7 @@ export class Empires {
 
   /* ----- la ville ----- */
   want(e) { return e.seat.own ? 0 : Math.min(FULL, Math.floor(5 + e.t / 60 * 0.62 * rule.pace)); }
-  rise(e, quiet) { let made = 0; while (e.b.length - 1 < this.want(e) && e.b.length <= PLAN.length) { if (!this.build(e, PLAN[e.b.length - 1], quiet)) break; if (++made && !quiet) break; } return made; }
+  rise(e, quiet) { let made = 0; while (e.b.length - 1 < this.want(e) && e.b.length <= PLAN.length) { if (!this.build(e, PLAN[e.b.length - 1], quiet)) break; if (++made && !quiet) break; } this.fence(e, quiet); return made; }
   build(e, id, quiet) {
     const v = Math.floor(e.look() * 12); for (let i = id === 'chef' ? 0 : 3; i < 900; i++) { const g = i * 2.4, R = 5.2 * Math.sqrt(i), x = Math.round((e.x + Math.cos(g) * R) * 10) / 10, z = Math.round((e.z + Math.sin(g) * R) * 10) / 10, face = i ? Math.atan2(e.x - x, e.z - z) : e.ry, a = +(e.ry + Math.round((face - e.ry) / (Math.PI / 2)) * Math.PI / 2).toFixed(3), r = area(id, x, z, a, v), q = { ...r, w: r.w + 1.6, d: r.d + 1.6 }; if (R > 105) break; if (id !== 'chef' && Math.abs((x - e.x) * Math.cos(e.ry) - (z - e.z) * Math.sin(e.ry)) < Math.hypot(r.w, r.d) * 0.75 + 2.5 && (x - e.x) * Math.sin(e.ry) + (z - e.z) * Math.cos(e.ry) > 0) continue; // l'allée devant le palais reste libre
       if (e.b.some(b => hit(q, b.r))) continue; const H = corners(r).map(p => height(...p)), lo = Math.min(...H), hi = Math.max(...H); if (id !== 'chef' && (lo < 1.6 || hi - lo > 5) || this.w.placed().some(b => hit(q, b.r)) || this.w.camps.some(c => Math.hypot(c.x - x, c.z - z) < 44)) continue; return this.put(e, id, x, z, a, v, H.reduce((p, c) => p + c) / 9, quiet); }
@@ -44,6 +45,15 @@ export class Empires {
   }
   put(e, id, x, z, a, v, h, quiet) { const r = area(id, x, z, a, v), b = { id, x, z, a, v, r: { ...r, h }, pad: { ...r, h }, m: null, em: [], look: '', born: quiet ? 0 : this.w.t }; addPad(b.pad); e.b.push(b); if (id === 'chef') e.seat.h = h; this.w.stale(); if (!quiet) { this.w.cleared(x, z, Math.hypot(r.w, r.d) + 12); for (let j = 0; j < 8; j++) this.w.puff(x + Math.cos(j) * r.w, h + 0.6, z + Math.sin(j) * r.d, 3); } return b; }
   unface(b) { if (b.m) { this.w.scene.remove(b.m); b.m = null; b.em = []; b.look = ''; } }
+
+  /* ----- les remparts : un anneau autour de la ville, ouvert de deux portes ----- */
+  fence(e, quiet) {
+    if (e.fenced || e.age < rule.wall || e.b.length < 9) return; e.fenced = true; const R = 124, n = 14, P = [], W = this.w.walls; for (let i = 0; i < n; i++) { const a = e.ry + (i + 0.5) / n * 6.283; P.push([+(e.x + Math.sin(a) * R).toFixed(1), +(e.z + Math.cos(a) * R).toFixed(1)]); }
+    for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.round(l / 9), at = q => [+(a[0] + (b[0] - a[0]) * q / m).toFixed(1), +(a[1] + (b[1] - a[1]) * q / m).toFixed(1)], ok = q => { const A = at(q), B = at(q + 1), h = height(...A), k = height(...B); return h > -5 && k > -5 && Math.abs(h - k) < 7 && Math.max(Math.abs(B[0]), Math.abs(B[1])) < HALF - 30 && !this.w.placed().some(b => hit(segRect(A, B, 4), b.r)) && !e.b.some(b => hit(segRect(A, B, 3), b.r)) && !this.w.camps.some(c => Math.hypot(c.x - A[0], c.z - A[1]) < 30); }; let from = -1; for (let q = 0; q <= m; q++) { const good = q < m && ok(q); if (good && from < 0) from = q; if (!good && from >= 0) { const A = at(from), B = at(q), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L > 6) W.add(A, B, e, (i === 0 || i === n / 2) && L > 20 ? [L / 2] : []); from = -1; } } }
+    if (!quiet) for (const w of W.list) if (w.side === e) { const x = (w.a[0] + w.b[0]) / 2, z = (w.a[1] + w.b[1]) / 2; this.w.cleared(x, z, w.L / 2 + 6); }
+  }
+  // hors des combats, on relève un pan tombé de temps en temps
+  mason(e, dt) { if (!e.fenced || (e.mend = (e.mend || 0) + dt) < 90) return; e.mend = 0; const p = this.w.walls.list.filter(w => w.side === e).flatMap(w => w.p).find(p => p.own && this.w.t - p.hit > 120); if (p && !this.w.mine.some(s => near2(s, e.seat) < 220)) this.w.walls.mend([p]); }
 
   /* ----- l'armée ----- */
   troops(e) { return this.w.squads.filter(s => s.emp === e); }
@@ -61,7 +71,7 @@ export class Empires {
     if (a.go && (s.hp < s.max * (e.wave > 2 ? 0.12 : 0.28) || (a.raze >= 2 && e.wave < 3))) { a.go = false; s.path = []; s.mark = null; }
     if (!a.go) { s.mark = foe && fd < 14 && hurt ? foe : null; if (!s.mark && !s.path.length) { if (near2(s, e.seat) < 75) { s.army = null; return; } s.path = w.path(s, s.home); } return; }
     if (a.t.b && !w.placed().includes(a.t.b)) { a.raze++; a.t = this.target(e, s); s.path = []; }
-    if (foe && fd < (s.st.siege ? 18 : Math.max(34, s.st.r + 4, hurt ? 70 : 0))) { if (s.mark !== foe) s.path = []; s.mark = foe; return; } const d = near2(a.t, s);
+    if (foe && fd < (s.st.siege ? 18 : Math.max(34, s.st.r + 4, hurt ? 70 : 0))) { if (s.mark !== foe) s.path = []; s.mark = foe; return; } const d = near2(a.t, s); if (s.st.siege && e.breach && !e.breach.own && !e.breach.wall.gone && near2(e.breach, s) < s.st.r + 45) { if (s.mark !== e.breach) s.path = []; s.mark = e.breach; return; } // les engins ouvrent la brèche
     if (d < 85) { if (s.mark !== a.t) s.path = []; s.mark = a.t; } else { s.mark = null; if (!s.path.length) s.path = w.path(s, [a.t.x + Math.sin(a.t.ry) * 26, a.t.z + Math.cos(a.t.ry) * 26]); }
   }
 
@@ -71,15 +81,15 @@ export class Empires {
     const foes = w.squads.filter(s => s.foe), in62 = foes.filter(s => Math.hypot(s.x, s.z) < 62); if (in62.length) { const p = Math.min(1.8, (2 + 0.9 * A) / in62.length); for (const s of in62) { w.damage(s, p * dt, null); if (Math.random() < dt) w.fire([Math.sign(s.x) * 30, FLAT + 7, s.z > 0 ? 20 : -20], s, 0); } } // la vieille ville se défend
     if (w.t - H.hit > 20 && H.hp < H.max) H.hp = Math.min(H.max, H.hp + H.max * 0.006 * dt); for (const b of w.placed()) if (b.tgt && b.tgt.hp < b.tgt.max && w.t - b.tgt.hit > 15) b.tgt.hp = Math.min(b.tgt.max, b.tgt.hp + b.tgt.max * 0.02 * dt);
     for (const e of this.alive) {
-      e.t += dt; const S = e.seat, m = e.t / 60 * rule.pace * e.luck; if (e.age < LAST && m > ERA[e.age + 1] && e.age <= A && near2(mine[0] || H, S) > 200) this.advance(e); if ((e.grow = (e.grow || 0) + dt) > 4) { e.grow = 0; this.rise(e); }
+      e.t += dt; const S = e.seat, m = e.t / 60 * rule.pace * e.luck; if (e.age < LAST && m > ERA[e.age + 1] && e.age <= A && near2(mine[0] || H, S) > 200) this.advance(e); if ((e.grow = (e.grow || 0) + dt) > 4) { e.grow = 0; this.rise(e); } this.mason(e, dt);
       if (this.troops(e).length < this.room(e) && e.b.some(b => b.id === 'caserne') && (e.train -= dt) <= 0) { e.train = rule.levy; this.levy(e); }
       if (A > 0 && !foes.some(s => s.army?.go)) { e.next -= dt; if (e.next <= 0 && !this.launch(e)) e.next = 40; } else if (!A && e.next > 300) e.next -= dt; // pas de guerre contre des chasseurs
       const near = mine.filter(s => near2(s, S) < 130); if (near.length) { for (const [x, z, h, r, p] of [[S.x, S.z, S.h + 9, 40, 2.6 + 0.6 * e.age], ...e.b.filter(b => b.id === 'tour').map(b => [b.x, b.z, b.r.h + 7, 46, 2.4])]) { let t = null, d = r; for (const s of near) { const q = Math.hypot(s.x - x, s.z - z); if (q < d) { d = q; t = s; } } if (t) { w.damage(t, p * rule.foe * dt, S); if (Math.random() < dt * 1.2) w.fire([x, h, z], t, 0); } } } else if (S.hp < S.max && w.t - S.hit > 25) S.hp = Math.min(S.max, S.hp + S.max * 0.008 * dt);
     }
   }
-  advance(e) { e.age++; this.size(e); for (const s of this.troops(e)) this.w.form(s); if (this.w.age) this.w.say(`${CIV[e.civ].name} changent d’époque`); this.w.changed(); }
+  advance(e) { e.age++; this.size(e); this.w.walls.resize(); this.fence(e); for (const s of this.troops(e)) this.w.form(s); if (this.w.age) this.w.say(`${CIV[e.civ].name} changent d’époque`); this.w.changed(); }
   // une cible de pierre vient de tomber
-  fall(q) { if (q.home) { q.hp = 0; this.lost(); } else if (q.b) { q.own = true; this.broke(q.b); } else { const e = q.empire; q.own = true; q.hp = 0; e.age = Math.max(1, e.age); for (const s of this.troops(e)) this.w.squads.splice(this.w.squads.indexOf(s), 1); for (let j = 0; j < 30; j++) this.w.puff(q.x + Math.cos(j * 0.9) * (4 + j), q.h + 1 + (j % 3) * 2, q.z + Math.sin(j * 0.9) * (4 + j), 5); for (const s of this.w.squads) if (s.order?.t === q) { s.order = null; s.mark = null; } this.taken(e); } }
+  fall(q) { if (q.home) { q.hp = 0; this.lost(); } else if (q.b) { q.own = true; this.broke(q.b); } else { const e = q.empire; q.own = true; q.hp = 0; for (const w of this.w.walls.list) if (w.side === e) w.side = null; this.w.walls.resize(); this.w.walls.touch(1); e.age = Math.max(1, e.age); for (const s of this.troops(e)) this.w.squads.splice(this.w.squads.indexOf(s), 1); for (let j = 0; j < 30; j++) this.w.puff(q.x + Math.cos(j * 0.9) * (4 + j), q.h + 1 + (j % 3) * 2, q.z + Math.sin(j * 0.9) * (4 + j), 5); for (const s of this.w.squads) if (s.order?.t === q) { s.order = null; s.mark = null; } this.taken(e); } }
   // la merveille s'élève : tout le monde veut l'abattre
   rally() { this.siege = 1; for (const [i, e] of this.alive.entries()) e.next = Math.min(e.next, 40 + i * 50); }
 
@@ -96,8 +106,8 @@ export class Empires {
   blocks(x, z, r = 0) { return this.list.some(e => (e.seat.own ? e.b.some(b => Math.hypot(b.r.x - x, b.r.z - z) < Math.hypot(b.r.w, b.r.d) + r) : Math.hypot(e.x - x, e.z - z) < 150 + r)); }
 
   /* ----- sauvegarde ----- */
-  save() { return this.list.map(e => ({ c: e.civ, x: e.x, z: e.z, s: e.seed, a: e.age, t: Math.round(e.t), l: +e.luck.toFixed(3), n: Math.round(this.troops(e).some(s => s.army?.go) ? 60 : e.next), w: e.wave, o: e.seat.own ? 1 : 0, h: +(e.seat.hp / e.seat.max).toFixed(3), b: e.b.map(b => [b.id, b.x, b.z, b.a, b.v, +b.r.h.toFixed(2)]), q: this.troops(e).map(s => [s.kind, +(s.hp / s.max).toFixed(2)]) })); }
+  save() { return this.list.map(e => ({ c: e.civ, x: e.x, z: e.z, s: e.seed, a: e.age, t: Math.round(e.t), l: +e.luck.toFixed(3), n: Math.round(this.troops(e).some(s => s.army?.go) ? 60 : e.next), w: e.wave, o: e.seat.own ? 1 : 0, h: +(e.seat.hp / e.seat.max).toFixed(3), b: e.b.map(b => [b.id, b.x, b.z, b.a, b.v, +b.r.h.toFixed(2)]), m: e.seat.own ? [] : this.w.walls.save(e), y: e.fenced ? 1 : 0, q: this.troops(e).map(s => [s.kind, +(s.hp / s.max).toFixed(2)]) })); }
   load(L, age) {
-    if (typeof L === 'number') return this.found(L, age); for (const o of (Array.isArray(L) ? L : []).slice(0, RIVALS)) { if (!CIVS.includes(o.c)) continue; const e = this.make({ civ: o.c, x: +o.x, z: +o.z, seed: +o.s || 1, age: clamp(o.a | 0, 0, LAST), t: +o.t || 0, luck: +o.l || 1, next: +o.n || 300, wave: o.w | 0 }); for (const [id, x, z, a, v, h] of o.b || []) if (HOLD[id]) this.put(e, id, +x, +z, +a, +v, +h, true); e.seat.own = !!o.o; e.seat.hp = e.seat.max * clamp(+o.h || 0, 0.02, 1); if (!e.seat.own) for (const [k, hp] of (o.q || []).slice(0, 12)) this.levy(e, k, clamp(+hp || 1, 0.05, 1)); }
+    if (typeof L === 'number') return this.found(L, age); for (const o of (Array.isArray(L) ? L : []).slice(0, RIVALS)) { if (!CIVS.includes(o.c)) continue; const e = this.make({ civ: o.c, x: +o.x, z: +o.z, seed: +o.s || 1, age: clamp(o.a | 0, 0, LAST), t: +o.t || 0, luck: +o.l || 1, next: +o.n || 300, wave: o.w | 0 }); for (const [id, x, z, a, v, h] of o.b || []) if (HOLD[id]) this.put(e, id, +x, +z, +a, +v, +h, true); e.fenced = !!o.y; e.seat.own = !!o.o; this.w.walls.load(o.m, e); e.seat.hp = e.seat.max * clamp(+o.h || 0, 0.02, 1); if (!e.seat.own) for (const [k, hp] of (o.q || []).slice(0, 12)) this.levy(e, k, clamp(+hp || 1, 0.05, 1)); }
   }
 }

@@ -30,6 +30,8 @@ En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte
 - `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux
 - `eco.js`, `war.js`, `troops.js`, `front.js` : ressources et combats
 - `empires.js` : empires rivaux (ville, époques, armées, vagues d'attaque)
+- `walls.js` : remparts, portes, brèches et leur allure par peuple et par époque
+- `fog.js` : brouillard de guerre, éclaireur
 - `three.min.js` : Three.js réuni en un fichier (source : `vendor.js`)
 
 ## Tests
@@ -49,6 +51,7 @@ node b2.mjs 9023 2        # règles des formations, du moral et des engins, épo
 node v1.mjs 9024 debut    # villageois, réserves, sauvegarde (aussi : mine, marche, ancien)
 node v2.mjs 9025 filons   # filons d'or sur les six territoires (aussi : mines 3, troupes 2, vitesse)
 node t7.mjs 9026 suite    # technologies (aussi : panneau, regles, ancien, ecoles 2)
+node x1.mjs 9027 murs     # remparts et brouillard (aussi : brume, regles, assaut, defense, trous, ancien, vitesse, allures 2)
 node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 
