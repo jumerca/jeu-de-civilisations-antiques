@@ -7,6 +7,7 @@ import { Empires } from './empires.js';
 import { DECK } from './build.js';
 import { CIVS, ageOf } from './ages.js';
 import { gift } from './gifts.js';
+import { rival } from './tech.js';
 import { KINDS, BEATS, TEAM, stat, outfit, Crowd, camp as drawCamp, campName, CAMP, kindsOf } from './troops.js';
 import { FORMS, formOf, canSquare, shape, spin, array } from './orders.js';
 
@@ -52,7 +53,9 @@ export class War {
   links() { const L = [[[0, 27.5], [0, 53.5]]]; for (const r of this.roads()) if (r.g?.wet) L.push([r.a, r.b]); return L; }
   ground(x, z) { const s = this.surface(x, z), h = height(x, z); if (Math.abs(x) < 2.6 && z > 28 && z < 53) return s; return this.nearRoad(x, z, 2.7) ? Math.max(h, DECK + 0.13) : Math.max(h, WATER - 0.85); }
   stale() { land.fill(0); sea.fill(0); }
-  gifts(s) { return gift(s?.emp ? this.emp.state(s.emp) : this.state(), s?.foe || this.civ()); }
+  gifts(s) { return s?.emp ? rival(s.emp.civ, s.emp.age) : s?.foe ? gift(this.state(), s.foe) : gift(this.state()); } // un empire et le joueur ont leurs technologies, pas les pillards
+  tune() { for (const s of this.mine) { const k = s.hp / s.max; s.st = this.stat(s); s.max = s.st.hp * s.force; s.hp = s.max * k; } }
+  stat(s) { return stat(s.kind, this.ageFor(s), s.foe || this.civ(), this.gifts(s)); }
   get drill() { return TRAIN * (this.gifts().train || 1); }
 
   /* ----- camps ----- */
@@ -74,8 +77,8 @@ export class War {
   posts() { return this.camps.filter(c => c.own).length; }
 
   /* ----- escouades ----- */
-  spawn(kind, x, z, foe, force = 1, emp = null) { const st = stat(kind, emp ? emp.age : this.age, foe || this.civ()), s = { id: this.ids++, kind, emp, foe: foe || '', x, z, ry: 0, path: [], order: null, hp: st.hp * force, max: st.hp * force, force, xp: 0, men: [], hit: -9, t: Math.random() * 9, form: 'ligne', mo: 100 }; this.form(s); this.squads.push(s); return s; }
-  form(s) { const A = this.ageFor(s), st = s.st = stat(s.kind, A, s.foe || this.civ()), k = s.hp / s.max; s.wade = !!this.gifts(s).ford; s.max = st.hp * s.force; s.hp = s.max * k; s.look = outfit(s.foe || this.civ(), A, s.kind, s.foe); if (s.form === 'carre' && !canSquare(s.kind, st)) s.form = 'ligne'; s.men = []; const n = Math.ceil(st.n * k); for (let i = 0; i < n; i++) { const [a, b] = this.slot(s, i, n); s.men.push({ i, v: i, x: a, z: b, ry: s.ry, cd: Math.random() * (st.vol ? 0.5 : 2.2) }); } }
+  spawn(kind, x, z, foe, force = 1, emp = null) { const st = this.stat({ kind, foe, emp }), s = { id: this.ids++, kind, emp, foe: foe || '', x, z, ry: 0, path: [], order: null, hp: st.hp * force, max: st.hp * force, force, xp: 0, men: [], hit: -9, t: Math.random() * 9, form: 'ligne', mo: 100 }; this.form(s); this.squads.push(s); return s; }
+  form(s) { const A = this.ageFor(s), st = s.st = this.stat(s), k = s.hp / s.max; s.wade = !!this.gifts(s).ford; s.max = st.hp * s.force; s.hp = s.max * k; s.look = outfit(s.foe || this.civ(), A, s.kind, s.foe); if (s.form === 'carre' && !canSquare(s.kind, st)) s.form = 'ligne'; s.men = []; const n = Math.ceil(st.n * k); for (let i = 0; i < n; i++) { const [a, b] = this.slot(s, i, n); s.men.push({ i, v: i, x: a, z: b, ry: s.ry, cd: Math.random() * (st.vol ? 0.5 : 2.2) }); } }
   setForm(s, f) { if (!FORMS[f] || s.form === f || (f === 'carre' && !canSquare(s.kind, s.st))) return false; s.form = f; s.formed = this.t; return true; }
   slot(s, i, n = s.men.length) { const L = shape(s.st, s.form, Math.max(1, n)), p = L[i % L.length], j = s.st.n > 4 ? Math.sin(i * 7.3) * 0.1 : 0, [x, z] = spin(p[0] + j, p[1], s.ry); return [s.x + x, s.z + z, p[2]]; }
   train(kind) { this.queue.push({ kind, left: this.drill }); }
@@ -87,7 +90,7 @@ export class War {
   recall(list) { const G = new Map(); for (const s of list) { const b = this.haven(s); if (!G.has(b)) G.set(b, []); G.get(b).push(s); } for (const [b, L] of G) { if (!b) { this.send(L, 0, 22, Math.PI); continue; } const back = Math.max(17, 11 + Math.ceil(L.length / 5) * 7); this.send(L, b.x + Math.sin(b.a) * back, b.z + Math.cos(b.a) * back, b.a); } }
   safe(s) { return this.barracks().some(b => near2(b, s) < 42) || this.all.some(c => c.own && near2(c, s) < 42); }
   damage(q, n, from) {
-    if (q.pad) { if (q.own) return; q.hp -= n; if (q.home || q.b) { if (this.t - q.hit > 25) this.under?.(q); } q.hit = this.t; if (Math.random() < 0.05) this.puff(q.x, q.h + 3, q.z, 3); if (q.hp <= 0) this.fall(q); return; }
+    if (q.pad) { if (q.own) return; n /= (q.home || q.b ? this.gifts() : q.empire ? rival(q.empire.civ, q.empire.age) : {}).fort || 1; q.hp -= n; if (q.home || q.b) { if (this.t - q.hit > 25) this.under?.(q); } q.hit = this.t; if (Math.random() < 0.05) this.puff(q.x, q.h + 3, q.z, 3); if (q.hp <= 0) this.fall(q); return; }
     q.hp -= n; q.hit = this.t; q.by = from; if (q.kind !== 'siege') q.mo -= n / q.max * 78 * formOf(q).mo * (from?.st?.gun ? 1.3 : 1) * (1 - 0.13 * q.xp) * (this.home(q) ? 0.65 : 1); const alive = Math.max(0, Math.ceil(q.st.n * q.hp / q.max));
     // ceux de derrière bouchent les trous
     while (q.men.length > alive) { const j = Math.floor(Math.random() ** 1.6 * q.men.length), m = q.men[j], last = q.men.pop(); if (last !== m) { last.i = j; q.men[j] = last; } if (this.falls.length < 150) this.falls.push({ m, look: q.look, t: 0 }); } if (q.hp <= 0) this.lose(q, from);
@@ -127,7 +130,7 @@ export class War {
       const d = Math.min(1e9, ...mine.map(s => near2(s, c))), G = this.squads.filter(s => s.camp === c); if (!c.guards && d < 420) this.guard(c); else if (c.guards && !G.length && d > 160) { c.back += dt; if (c.back > 200) { c.back = 0; c.guards = 0; } } if (d > 200 && c.hp < c.max) c.hp = Math.min(c.max, c.hp + dt * 4); else if (d > 700 && G.length && G.every(s => s.hp >= s.max)) { this.squads = this.squads.filter(s => s.camp !== c); c.guards = 0; }
       if (d < 36 && c.hp > 0) { const s = mine.reduce((a, b) => (near2(a, c) < near2(b, c) ? a : b)); this.damage(s, 2.2 * dt * (0.7 + c.lvl * 0.12), c); if (Math.random() < dt * 1.1) this.fire([c.x + 3.4, c.h + 7, c.z], s, 0); }
     }
-    const tw = this.gifts().tower || 1, far = tw > 1 ? 1.35 : 1; for (const b of this.placed()) if (b.id === 'tour') { const s = foes.find(s => near2(s, b) < 46 * far); if (s) { this.damage(s, 3.4 * tw * dt, b); if (Math.random() < dt * 1.3) this.fire([b.x, b.r.h + 7, b.z], s, 0); } }
+    const G = this.gifts(), tw = (G.tower || 1) * (G.fort || 1), far = G.tower > 1 ? 1.35 : 1; for (const b of this.placed()) if (b.id === 'tour') { const s = foes.find(s => near2(s, b) < 46 * far); if (s) { this.damage(s, 3.4 * tw * dt, b); if (Math.random() < dt * 1.3) this.fire([b.x, b.r.h + 7, b.z], s, 0); } }
     this.emp.think(dt);
     for (const s of [...this.squads]) { if (!this.squads.includes(s)) continue; this.nerve(s, s.foe ? mine : foes, dt); this.decide(s, s.foe ? mine : foes, dt); }
     for (let i = 0; i < this.squads.length; i++) { const a = this.squads[i]; if (a.path.length || a.rout) continue; for (let j = i + 1; j < this.squads.length; j++) { const b = this.squads[j]; if (!!a.foe !== !!b.foe || b.path.length || b.rout) continue; const d = near2(a, b), m = a.fight || b.fight ? 5 : 9; if (d >= m) continue; const u = d > 0.1 ? (b.x - a.x) / d : Math.cos(b.id), w = d > 0.1 ? (b.z - a.z) / d : Math.sin(b.id), k = Math.min(1, dt * 1.6) * (m - d) / 2; a.x -= u * k; a.z -= w * k; b.x += u * k; b.z += w * k; } } // on ne se marche pas dessus
@@ -136,7 +139,7 @@ export class War {
     const st = s.st; if (s.rout) { s.mark = null; s.fight = false; if (s.raid && !s.path.length) this.squads.splice(this.squads.indexOf(s), 1); return; } if (s.mark && (s.mark.pad ? s.mark.own : !this.squads.includes(s.mark))) s.mark = null; let best = null, bd = 1e9; for (const o of others) { const d = near2(o, s); if (d < bd) { bd = d; best = o; } }
     if (!s.foe) {
       const o = s.order; if (o?.type === 'hit') { const t = o.t; if (t.pad ? t.own : !this.squads.includes(t)) { s.order = null; s.mark = null; s.path = []; } else { const def = t.pad && !st.siege ? others.filter(q => near2(q, t) < 75 && near2(q, s) < 95).sort((a, b) => near2(a, s) - near2(b, s))[0] : null; s.mark = def || t; } } else if (o?.type === 'move' && s.path.length) s.mark = null; else { s.order = null; s.mark = best && bd < Math.max(42, st.r + 6, this.t - s.hit < 3 ? 75 : 0) ? best : null; }
-      if (this.t - s.hit > 6 && s.hp < s.max && this.safe(s)) { s.hp = Math.min(s.max, s.hp + s.max * 0.035 * dt); this.refill(s); }
+      if (this.t - s.hit > 6 && s.hp < s.max && this.safe(s)) { s.hp = Math.min(s.max, s.hp + s.max * 0.035 * (this.gifts().heal || 1) * dt); this.refill(s); }
     } else if (s.emp) { this.emp.order(s, others, dt); }
     else if (s.raid) {
       const r = s.raid; s.mark = !r.back && best && bd < Math.max(26, st.r, this.t - s.hit < 3 ? 60 : 0) ? best : null; if (!s.mark && !s.path.length) { if (r.back) { if (Math.hypot(s.x - r.c.x, s.z - r.c.z) < 60) { this.squads.splice(this.squads.indexOf(s), 1); this.changed(); return; } s.path = route([s.x, s.z], [r.c.x + Math.sin(r.c.ry) * 26, r.c.z + Math.cos(r.c.ry) * 26], this.links(), s.wade); } else if (Math.hypot(s.x - r.x, s.z - r.z) > 20) s.path = route([s.x, s.z], [r.x, r.z], this.links(), s.wade); else { r.left -= dt; s.loot = 1; if (Math.random() < dt * 2) this.puff(s.x + (Math.random() - 0.5) * 12, height(s.x, s.z) + 1, s.z + (Math.random() - 0.5) * 12); if (r.left <= 0) { r.back = true; this.stolen(s, 1); } } } if (r.c.own && r.back) r.c = { ...r.c, own: false };

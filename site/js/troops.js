@@ -28,7 +28,7 @@ const SIEGE = [, 'Catapultes', 'Trébuchets', 'Bombardes', 'Mortiers', 'Obusiers
 export const kindsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : KINDS), armsOf = s => (s === 'pre' ? KINDS.slice(0, 2) : [...KINDS, 'siege']);
 export const troopName = (s, kind) => kind === 'siege' ? (ramOf(civOf(s), ageOf(s)) ? 'Béliers' : SIEGE[ageOf(s) || 1]) : (s === 'pre' ? NAMES.pre[0] : NAMES[civOf(s)][ageOf(s)])[KINDS.indexOf(kind)];
 // effectif, points de vie, dégâts par seconde, portée, vitesse
-export function stat(kind, a, civ) { const s = base(kind, a, civ), g = a && GIFT[civ]?.[kind]; if (g) for (const k in g) s[k] *= g[k]; return s; }
+export function stat(kind, a, civ, G = GIFT[civ]) { const s = base(kind, a, civ), g = a && G?.[kind]; if (g) for (const k in g) s[k] *= g[k]; return s; }
 // n hommes, cols de front, gap entre voisins, deep entre rangs ; vol : tir en salves
 function base(kind, a, civ) {
   if (kind === 'siege') return ramOf(civ, a) ? { n: 2, hp: 190, d: 7, r: 4.6, v: 6.5, gap: 6, deep: 7, cols: 2, siege: 1, ram: 1 } : { n: 3, hp: 90, d: 5.4, r: [0, 46, 50, 54, 60, 66][a], v: 6.2, gap: 6, deep: 6, cols: 3, siege: 1, gun: 1 };

@@ -48,6 +48,7 @@ node b1.mjs 9022 bataille 1 # grandes armées (aussi : formations, cout, gros)
 node b2.mjs 9023 2        # règles des formations, du moral et des engins, époque 2
 node v1.mjs 9024 debut    # villageois, réserves, sauvegarde (aussi : mine, marche, ancien)
 node v2.mjs 9025 filons   # filons d'or sur les six territoires (aussi : mines 3, troupes 2, vitesse)
+node t7.mjs 9026 suite    # technologies (aussi : panneau, regles, ancien, ecoles 2)
 node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
 

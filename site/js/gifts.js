@@ -14,11 +14,12 @@ export const GIFT = {
   native: { sum: 'Cueilleurs, chasseurs et archers agiles', hand: 2, tir: { r: 1.2, v: 1.15 }, y: [1.1, 1, 0.85] },
 };
 const NONE = {}, YES = ['Bois', 'Nourriture', 'Pierre', 'Or'], STAT = { hp: 'résistance', d: 'attaque', v: 'vitesse', r: 'portée' };
-export const gift = (s, c = civOf(s)) => (ageOf(s) && GIFT[c]) || NONE;
+let own = null; export const setLore = f => { own = f; }; // sans peuple précisé : le joueur, avec ses technologies
+export const gift = (s, c) => (c === undefined && own ? own(s) : (ageOf(s) && GIFT[c ?? civOf(s)]) || NONE);
 export const part = (g, id) => g.cost?.[id] ?? 1;
 const pct = f => `${f > 1 ? '+' : '−'}${Math.abs(Math.round((f - 1) * 100))} %`;
 // force d'une troupe en quelques mots : « résistance +20 %, vitesse −10 % »
-export const skill = (c, kind) => Object.entries(GIFT[c]?.[kind] || {}).map(([k, f]) => `${STAT[k]} ${pct(f)}`).join(', ');
+export const skill = (c, kind, g = GIFT[c]) => Object.entries(g?.[kind] || {}).filter(([, f]) => Math.abs(f - 1) > 0.004).map(([k, f]) => `${STAT[k]} ${pct(f)}`).join(', ');
 // toutes les forces d'un peuple, les points faibles à la fin : [texte, favorable]
 export function traits(c, name) {
   const g = GIFT[c], L = [], add = (t, ok = true) => L.push([t, ok]);
