@@ -92,6 +92,7 @@ export class Wild {
   }
   flora(f) { for (const k of KINDS) this.im[k].geometry = this.G[f?.[k] || k]; }
   clear(x, z, r) { for (const k of [...this.cells.keys()]) { const j = ((k % 1e4) + 1.5e4) % 1e4 - 5e3, i = Math.round((k - j) / 1e4); if (x + r > i * CS && x - r < (i + 1) * CS && z + r > j * CS && z - r < (j + 1) * CS) this.cells.delete(k); } this.last = null; }
+  wake(x, z, r) { this.left = 99; for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) this.cell(i, j); }
   near(x, z, r, f) { for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) { const c = this.cells.get(i * 1e4 + j); if (!c) continue; for (const [L, k] of [[c.t, 'bois'], [c.b, 'pierre']]) for (const o of L) if (!o[8] && (k === 'bois' ? !this.dry || o[7] : o[5] === 3) && Math.hypot(o[0] - x, o[2] - z) < r) f(k, o[0], o[1], o[2], o[3], () => { o[8] = 1; this.last = null; }); } }
   update(tx, tz, dist) {
     const L = this.last; if (L && !this.late && Math.hypot(tx - L[0], tz - L[1]) < 14 + dist * 0.1 && Math.abs(dist / L[2] - 1) < 0.18) return; this.last = [tx, tz, dist]; this.late = false; this.left = L ? 60 : 1e9;

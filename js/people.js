@@ -75,7 +75,7 @@ export function buildPeople(scene, mat, surface) {
   network({}, [], []);
   const groundY = (x, z) => surface(x, z, state);
   const loop = new T.CatmullRomCurve3([[-13, 2], [-7, 4], [0, 9.2], [7, 4], [13, 2], [25, 2], [13.6, -9], [13, -28], [0, -31], [-13, -28], [-13, -10]].map(p => new T.Vector3(p[0], 0, p[1])), true, 'catmullrom', 0.25).getSpacedPoints(500), LEN = 500;
-  let people = [], state = 'pre', r = rng(5);
+  let people = [], state = 'pre', r = rng(5), jobs = [];
   const c = new T.Color(), root = new T.Matrix4(), tmp = new T.Matrix4(), loc = new T.Matrix4(), e = new T.Euler(), q = new T.Quaternion(), v = new T.Vector3(), s1 = new T.Vector3(1, 1, 1), zero = new T.Matrix4().makeScale(0, 0, 0);
 
   const WORK = {
@@ -94,12 +94,13 @@ export function buildPeople(scene, mat, surface) {
     const sold = age === 5 ? 0 : age > 1 ? 12 : st === 'pre' ? 4 : st === 'gaul' ? 10 : st === 'egypt' ? 12 : 18; for (let i = 0; i < sold; i++) { const w = st === 'rome' ? 3 : 2; mk({ kind: 'march', row: Math.floor(i / w), lat: (i % w - (w - 1) / 2) * 0.95, sold: 1, h: 1, ph: 0 }); }
     const names = Object.keys(N).filter(n => base.has(n) && adj[n] && !(st === 'pre' && !['CW', 'CE', 'CN', 'CS', 'S', 'K', 'A', 'B', 'Q'].includes(n)));
     while (people.length < COUNT(st)) { const a = pk(names), opts = adj[a].filter(n => names.includes(n)); if (!opts.length) continue; mk({ kind: 'walk', a, b: pk(opts), t: r(), names, carry: r() < 0.3 }); }
+    for (const j of jobs) if (people.length < MAX) mk({ kind: 'work', job: j, x: j.x, z: j.z, sp: 1.5 + r() * 0.5, ph: r() * 40 });
     for (const h of homes) { if (people.length >= MAX) break; if (adj[h]?.length) for (let i = 0; i < 2 && people.length < MAX; i++) mk({ kind: 'walk', a: h, b: pk(adj[h]), t: r() * 0.6, names: null, carry: r() < 0.3 }); }
     people.forEach((p, i) => {
       const f = r() < 0.45 && !p.sold, set = (n, j, col) => I[n].setColorAt(j, c.set(col)), sk = pk(K.skin), tu = p.sold && st === 'rome' ? '#b8262a' : p.sold && age > 1 ? { gaul: '#2b4f9e', rome: age === 4 ? '#3f5a4a' : '#a8262a', egypt: age === 4 ? '#33507a' : '#1f7d74', greek: age === 4 ? '#2f4f8a' : '#2b7fc4', persia: age === 4 ? '#3a5a4a' : '#7a2f7a' }[folk] || (age === 4 ? LAND[folk].cap4 : LAND[folk].team) : p.sold && D ? LAND[folk].team : pk(K.tunic), le = p.sold && age === 4 ? '#a8262a' : f && st !== 'pre' && (age < 5 || r() < 0.3) ? tu : pk(K.leg), ha = pk(K.hair);
       for (const s of [0, 1]) { set('leg', i * 2 + s, le); set('arm', i * 2 + s, K.sleeve || p.sold ? tu : f ? tu : sk); set('hand', i * 2 + s, sk); }
       const nu = st === 'egypt' && !f, robe = (gre && f) || (per && (f || p.sold || r() < 0.7)) || (on && age < 5 && !p.sold && r() < (f ? D.f : D.m)) || (age > 1 && !(on && !f) && age < 5 && !p.sold && (f || (east && r() < 0.8))), hat = r(), lid = on && !p.sold && hat < D.p * (age === 5 ? 0.25 : 1) && !(f && D.hat === 'turban'); for (const n of ['douli', 'bun', 'bandeau', 'rond', 'armorJ']) set(n, i, n === 'douli' ? '#f0dca4' : n === 'bun' ? ha : n === 'bandeau' ? pk(['#a8442a', '#2f8f94', '#e4b83e']) : D ? LAND[folk].team : '#ffffff'); for (const n of ['plumes', 'helmV', 'helmK', 'helmJ']) set(n, i, '#ffffff'); set('robe', i, tu); set('cap', i, p.sold ? tu : folk === 'egypt' ? '#b3262a' : folk === 'persia' ? '#2a2c32' : pk(['#7a2430', '#2c3440', '#8a6a3a', '#3f5a7a'])); set('turban', i, p.sold ? LAND[folk]?.team || '#fbf4e2' : pk(D?.hats || ['#fbf4e2', '#fbf4e2', '#d9a23a', '#5a8f8a'])); set('pagne', i, '#fbf4e2'); set('nemes', i, '#ffffff'); if (nu) for (const s of [0, 1]) set('arm', i * 2 + s, sk); set('body', i, nu ? sk : tu); set('head', i, sk); set('hair', i, ha); set('beard', i, ha); set('cape', i, st === 'pre' ? '#8a5a38' : st === 'rome' ? (p.sold ? '#b8262a' : '#f4ead2') : pk(['#2f6f4a', '#7a3a2a', '#c79a3a', '#34597a'])); set('basket', i, pk(['#c8402f', '#e0a83a', '#7f9f3a', '#e9dcc0'])); set('ovalShield', i, pk(['#2f6f9f', '#b43a2a', '#3f7a3a', '#d08a2a']));
-      p.f = f; p.show = { beard: !f && (st === 'gaul' ? 1 : st === 'pre' ? r() < 0.8 : r() < (age > 1 && age < 5 ? 0.45 : 0.15)), helmC: p.sold && gre, aspis: p.sold && gre, tiara: per && !f && (p.sold || r() < 0.5), cape: st === 'egypt' || per || age > 3 ? false : p.sold ? st !== 'pre' : r() < (st === 'pre' ? 0.7 : 0.35), helmR: p.sold && st === 'rome', helmG: p.sold && st === 'gaul', pagne: nu, nemes: st === 'egypt' && (p.sold || (!f && r() < 0.15)), robe, helmS: p.sold && (age === 2 || age === 3), turban: east && !f && !p.sold && (age === 2 || age === 3) && hat < 0.7, topH: !east && age === 4 && !f && !p.sold && hat < 0.45, cap: age === 4 ? p.sold || (!f && hat > 0.45 && hat < 0.8) : (age === 3 && !east && !f && !p.sold && hat < 0.5) || (age === 5 && hat < 0.12), armor: p.sold && (st === 'rome' || age === 2 || age === 3), scutum: p.sold && st === 'rome', ovalShield: p.sold && (st === 'gaul' || st === 'egypt' || per || age === 2), spear: p.sold || p.kind === 'fish', basket: p.carry && age < 4, tool: ['chop', 'hoe', 'hammer'].includes(p.kind) };
+      p.f = f; p.show = { beard: !f && (st === 'gaul' ? 1 : st === 'pre' ? r() < 0.8 : r() < (age > 1 && age < 5 ? 0.45 : 0.15)), helmC: p.sold && gre, aspis: p.sold && gre, tiara: per && !f && (p.sold || r() < 0.5), cape: st === 'egypt' || per || age > 3 ? false : p.sold ? st !== 'pre' : r() < (st === 'pre' ? 0.7 : 0.35), helmR: p.sold && st === 'rome', helmG: p.sold && st === 'gaul', pagne: nu, nemes: st === 'egypt' && (p.sold || (!f && r() < 0.15)), robe, helmS: p.sold && (age === 2 || age === 3), turban: east && !f && !p.sold && (age === 2 || age === 3) && hat < 0.7, topH: !east && age === 4 && !f && !p.sold && hat < 0.45, cap: age === 4 ? p.sold || (!f && hat > 0.45 && hat < 0.8) : (age === 3 && !east && !f && !p.sold && hat < 0.5) || (age === 5 && hat < 0.12), armor: p.sold && (st === 'rome' || age === 2 || age === 3), scutum: p.sold && st === 'rome', ovalShield: p.sold && (st === 'gaul' || st === 'egypt' || per || age === 2), spear: p.sold || p.kind === 'fish', basket: (p.carry && age < 4) || p.kind === 'work', tool: ['chop', 'hoe', 'hammer', 'work'].includes(p.kind) };
       if (D) { const s = p.show, own = p.sold && (age === 1 || (age < 4 && (LAND[folk].later23 || LAND[folk].soft23))); if (own) { s.helmS = s.armor = s.ovalShield = false; for (const n of [...G.all, ...G.pied]) s[n] = true; if (G.all.includes('beard')) s.beard = true; } else if (!p.sold) { if (on) { s.topH = false; s.cap = false; if (lid) s[D.hat] = true; else if (D.bun) s.bun = f || (age < 4 && r() < 0.6); if (s.basket && s.douli) s.douli = false; } if (!f && age < 4 && D.beard) s.beard = r() < D.beard; else if (!D.beard && folk !== 'india') s.beard = !f && r() < 0.08; s.cape = age < 4 && !!D.cape && r() < D.cape; } }
     });
     for (const n in I) { if (I[n].instanceColor) I[n].instanceColor.needsUpdate = true; I[n].visible = ['leg', 'body', 'head', 'hair', 'arm', 'hand'].includes(n) || people.some(p => p.show[n]); }
@@ -108,7 +109,7 @@ export function buildPeople(scene, mat, surface) {
   function update(t, dt, scale = 1) {
     const n = scale > 0 ? people.length : 0; if (!n) { for (const k in I) I[k].count = 0; return; } for (const k in I) I[k].count = two.has(k) ? n * 2 : n;
     for (let i = 0; i < n; i++) {
-      const p = people[i]; let move = 0, bob = 0, la = 0, lb = 0, aa = 0, ab = 0, dy = 0, lean = 0;
+      const p = people[i]; let kind = p.kind, move = 0, bob = 0, la = 0, lb = 0, aa = 0, ab = 0, dy = 0, lean = 0;
       if (p.kind === 'walk') {
         const A = N[p.a], B = N[p.b], l = Math.hypot(B[0] - A[0], B[1] - A[1]); p.t += p.sp * dt / l; if (p.t >= 1) { const o = adj[p.b].filter(m => (!p.names || p.names.includes(m))), nx = o.filter(m => m !== p.a); const from = p.b; if (!adj[from]?.length) { p.t = 1; continue; } p.b = nx.length ? nx[Math.floor(r() * nx.length)] : p.a; p.a = from; p.t = 0; }
         const a = N[p.a], b = N[p.b], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L2, uz = (b[1] - a[1]) / L2, side = Math.abs(p.lat) + 0.35, tx = a[0] + (b[0] - a[0]) * p.t - uz * side, tz = a[1] + (b[1] - a[1]) * p.t + ux * side;
@@ -116,13 +117,16 @@ export function buildPeople(scene, mat, surface) {
       } else if (p.kind === 'march') {
         const f = i2 => loop[((Math.floor(i2) % LEN) + LEN) % LEN], u = t * 4.6 - p.row * 4.6, a = f(u), b = f(u + 1), g = u - Math.floor(u), d = f(u + 5), ang = Math.atan2(d.x - a.x, d.z - a.z); p.x = a.x + (b.x - a.x) * g + Math.cos(ang) * p.lat; p.z = a.z + (b.z - a.z) * g - Math.sin(ang) * p.lat; p.ry = ang; move = 1.9; p.ph = 0;
       }
+      else if (kind === 'work') { // du bâtiment à l'arbre, au rocher ou au filon, puis retour chargé
+        const j = p.job, dx = j.tx - j.x, dz = j.tz - j.z, l = Math.max(0.01, Math.hypot(dx, dz)), T1 = l / p.sp, C = T1 * 2 + 9, u = (t + p.ph) % C, out = u < T1, act = !out && u < T1 + 8; if (!j.on) { p.show.basket = false; } else { const k = out ? u / T1 : act ? 1 : Math.max(0, 1 - (u - T1 - 8) / T1); p.x = j.x + dx * k; p.z = j.z + dz * k; const a = Math.atan2(dx, dz) + (out || act ? 0 : Math.PI); let d = a - p.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ry += d * Math.min(1, dt * 7); move = act || (k === 0 && u > 1) ? 0 : p.sp; p.show.basket = !out && !act; p.show.tool = !p.show.basket; kind = act ? j.act : 'talk'; }
+      }
       const w = t * (p.sold ? 7 : 4.6 * move) + p.ph;
       if (move) { la = Math.sin(w) * 0.55; lb = -la; aa = -la * 0.8; ab = la * 0.8; bob = Math.abs(Math.cos(w)) * 0.05; if (p.show.basket) { aa = ab = -2.75; } if (p.sold) { ab = -1.15; aa = state === 'pre' ? aa : -0.75; } }
-      else if (p.kind === 'sit') { la = lb = -1.45; dy = -0.42; aa = -0.7 + Math.sin(t * 1.3 + p.ph) * 0.35; ab = -0.6; }
-      else if (p.kind === 'talk') { aa = -0.5 + Math.sin(t * 2.2 + p.ph) * 0.5; ab = Math.sin(t * 1.4 + p.ph) * 0.15 - 0.1; bob = Math.sin(t * 1.7 + p.ph) * 0.012; }
-      else if (p.kind === 'fish') { ab = -1.1 + Math.sin(t * 0.8 + p.ph) * 0.1; aa = -0.9; }
-      else { const s = Math.sin(t * (p.kind === 'hammer' ? 5 : 2.8) + p.ph), k = s > 0 ? s : s * 0.6; aa = ab = -1.35 - k * 1.05; lean = 0.14 - k * 0.14; la = 0.2; lb = -0.25; }
-      const g = groundY(p.x, p.z), S = SC * p.h * (p.f ? 0.95 : 1) * scale;
+      else if (kind === 'sit') { la = lb = -1.45; dy = -0.42; aa = -0.7 + Math.sin(t * 1.3 + p.ph) * 0.35; ab = -0.6; }
+      else if (kind === 'talk') { aa = -0.5 + Math.sin(t * 2.2 + p.ph) * 0.5; ab = Math.sin(t * 1.4 + p.ph) * 0.15 - 0.1; bob = Math.sin(t * 1.7 + p.ph) * 0.012; }
+      else if (kind === 'fish') { ab = -1.1 + Math.sin(t * 0.8 + p.ph) * 0.1; aa = -0.9; }
+      else { const s = Math.sin(t * (kind === 'hammer' ? 5 : 2.8) + p.ph), k = s > 0 ? s : s * 0.6; aa = ab = -1.35 - k * 1.05; lean = 0.14 - k * 0.14; la = 0.2; lb = -0.25; }
+      const g = groundY(p.x, p.z), S = SC * p.h * (p.f ? 0.95 : 1) * scale * (p.job && !p.job.on ? 0 : 1);
       root.compose(v.set(p.x, g + (0.9 + bob + dy) * S, p.z), q.setFromEuler(e.set(lean, p.ry, 0, 'YXZ')), new T.Vector3(S, S, S));
       setP('leg', i * 2, -0.12, 0, 0, la); setP('leg', i * 2 + 1, 0.12, 0, 0, lb); setP('body', i, 0, 0, 0); setP('head', i, 0, 0, 0); setP('hair', i, 0, 0, 0);
       for (const a of ['arm', 'hand']) { setP(a, i * 2, -0.31, 0.62, 0, ab, -0.1); setP(a, i * 2 + 1, 0.31, 0.62, 0, aa, 0.1); }
@@ -132,7 +136,7 @@ export function buildPeople(scene, mat, surface) {
     }
     for (const n in I) I[n].instanceMatrix.needsUpdate = true;
   }
-  return { populate, update, network, get list() { return people; }, groundY };
+  return { populate, update, network, workers: L => { jobs = L; }, get list() { return people; }, groundY };
 }
 
 /* ---------- animaux ---------- */
