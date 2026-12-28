@@ -45,6 +45,7 @@ export function parts() {
   one('armorJ', k => { for (let i = 0; i < 4; i++) k.cyl(0, 0.2 + i * 0.1, 0, 0.275 + i * 0.012, 0.28 + i * 0.012, 0.085, i % 2 ? '#2f333c' : '#ffffff', { seg: 10, jit: 0 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box(s * 0.36, 0.34 + i * 0.11, 0, 0.07, 0.1, 0.3, i % 2 ? '#2f333c' : '#ffffff', { rz: s * 0.2, jit: 0 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.box(Math.sin(a) * 0.32, -0.3, Math.cos(a) * 0.32, 0.26, 0.44, 0.05, i % 2 ? '#2f333c' : '#ffffff', { ry: a, jit: 0 }); } });
   one('rond', k => k.cyl(0, -0.45, 0.17, 0.42, 0.42, 0.06, '#ffffff', { jit: 0, seg: 16, rx: 1.571 }).cyl(0, -0.45, 0.2, 0.425, 0.425, 0.03, '#8a6038', { jit: 0, seg: 16, rx: 1.571 }).cyl(0, -0.45, 0.21, 0.36, 0.36, 0.05, '#ffffff', { jit: 0, seg: 16, rx: 1.571 }).box(0, -0.8, 0.27, 0.1, 0.7, 0.02, '#f2ead8', { jit: 0 }).box(0, -0.5, 0.27, 0.7, 0.1, 0.02, '#f2ead8', { jit: 0 }).ball(0, -0.45, 0.28, 0.11, '#c3c8cf', { det: 0, jit: 0 }));
   one('robe', k => k.cyl(0, -0.8, 0, 0.34, 0.5, 0.52, '#ffffff', { jit: 0, seg: 10 }).cyl(0, -0.3, 0, 0.27, 0.34, 0.36, '#ffffff', { jit: 0, seg: 10 }));
+  for (const n of ['head', 'hair', 'beard', 'helmR', 'helmG', 'nemes', 'helmS', 'cap', 'topH', 'turban', 'helmC', 'tiara', 'douli', 'bun', 'bandeau', 'plumes', 'helmV', 'helmK', 'helmJ', 'basket']) if (P[n]) { const f = n === 'basket' ? 0.92 : 0.84; P[n].translate(0, -0.7, 0).scale(f, f, f).translate(0, 0.7, 0); } // des têtes à l'échelle du corps
   return P;
 }
 
