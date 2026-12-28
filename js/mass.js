@@ -1,6 +1,7 @@
 // La masse : des centaines de soldats en silhouettes légères. Un appel de dessin par tenue, une matrice par homme,
 // et les jambes, les bras et les armes bougent dans la carte graphique.
 import * as T from 'three';
+import { veil } from './world.js';
 import { Kit } from './kit.js';
 
 const S = 1.32, CAP = 460, STEEL = '#c3c8cf', WOOD = '#8a6038', GOLD = '#d9a93c';
@@ -53,7 +54,7 @@ let MAT = null; function material() {
   if (MAT) return MAT; MAT = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   MAT.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 limb;attribute vec4 mv;').replace('#include <begin_vertex>', `#include <begin_vertex>
     if(limb.x>.5){float an=limb.x<1.5?mv.x:limb.x<2.5?-mv.x:limb.x<3.5?mv.y:limb.x<4.5?mv.z:mv.w;float c=cos(an),n=sin(an);vec2 p=transformed.yz-limb.yz;transformed.yz=limb.yz+vec2(c*p.x-n*p.y,n*p.x+c*p.y);}`); };
-  return MAT;
+  return veil(MAT);
 }
 const TINT = [0.92, 1.06, 0.98, 1.12, 0.86, 1.02, 0.95];
 export class Mass {

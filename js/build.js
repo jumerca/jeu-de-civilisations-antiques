@@ -12,7 +12,7 @@ import { barracksDef } from './troops.js';
 import { CIVS, ageOf, civOf, kin, stateOf } from './ages.js';
 import { mineDef } from './ore.js';
 import { schoolDef } from './tech.js';
-import { uni, height, WATER, NOISE, smooth } from './world.js';
+import { uni, height, WATER, NOISE, smooth, veil } from './world.js';
 
 const camp = k => { k.push(-3.4, 0, -1); B.hideTent(k, 0.85); k.pop(); k.push(3.4, 0, -1.2); B.hideTent(k, 0.75); k.pop(); k.push(0, 0, 3.4, 0, 0.62); B.bigFire(k); k.pop(); };
 const berries = k => { for (let i = 0; i < 26; i++) { const x = k.rand(-9, 9), z = k.rand(-5, 5), r = k.rand(0.6, 1.1); for (let j = 0; j < 4; j++) k.ball(x + k.rand(-r, r) * 0.6, r * 0.6, z + k.rand(-r, r) * 0.6, r * 0.7, '#6a9a38', { det: 0, jit: 0.14 }); for (let j = 0; j < 7; j++) k.ball(x + k.rand(-r, r) * 0.8, r * k.rand(0.7, 1.25), z + k.rand(-r, r) * 0.8, 0.13, '#b3263c', { det: 0 }); } };
@@ -77,7 +77,7 @@ export function roadMaterial() {
       vec3 asp=vec3(.105,.112,.125)*(.88+.2*n2);asp=mix(asp,vec3(.85),step(av,.085)*step(fract(vR.x*.17),.5));asp=mix(asp,vec3(.56,.54,.49)*(.92+.12*h21(floor(vec2(vR.x*.7,3.)))),smoothstep(1.72,1.78,av));
       diffuseColor.rgb=uK>2.5?asp:uK>1.5?pav:dirt;float e=uK>1.5?2.32:uK>.5?1.95:1.15;diffuseColor.a=smoothstep(e+.12,e-.35-(uK>1.5?-.2:.5*n1),av)*(uK<.5?.8:1.)*vR2A();`.replace('*vR2A()', ''));
   };
-  return m;
+  return veil(m);
 }
 export const DECK = WATER + 1.85;
 export const roadY = (x, z) => Math.max(height(x, z), DECK);

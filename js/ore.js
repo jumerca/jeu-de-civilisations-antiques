@@ -11,13 +11,17 @@ export const vein = (x, z) => ({ x, z, k: rich(x, z), h: height(x, z), r: { x, z
 export function findVeins(free) { // deux filons près du premier village, les autres au loin : il faut aller les chercher
   const r = rng(geo.seed * 7919 + geo.id.length * 131 + geo.id.charCodeAt(1)), L = [], apart = (x, z, d) => L.every(v => Math.hypot(v.x - x, v.z - z) > d), add = (x, z) => { x = Math.round(x); z = Math.round(z); if (flat(x, z) && free(x, z)) L.push(vein(x, z)); };
   for (let i = 0; i < 1400 && L.length < 2; i++) { const a = r() * 6.283, R = 125 + r() * 90 + i * 0.25, x = Math.cos(a) * R, z = Math.sin(a) * R; if (apart(x, z, 110)) add(x, z); }
-  for (let i = 0; i < 1600 && L.length < 26; i++) { const x = (r() - 0.5) * (HALF * 2 - 260), z = (r() - 0.5) * (HALF * 2 - 260); if (Math.hypot(x, z) > 330 && apart(x, z, 300)) add(x, z); } return L;
+  for (let i = 0; i < 1600 * geo.size && L.length < MAX(); i++) { const x = (r() - 0.5) * (HALF * 2 - 260), z = (r() - 0.5) * (HALF * 2 - 260); if (Math.hypot(x, z) > 330 && apart(x, z, 300)) add(x, z); } return L;
 }
+export const MAX = () => [0, 26, 64, 110][geo.size]; // plus la carte est grande, plus il y a de filons
 export const nearVein = (L, x, z, d = REACH) => L.reduce((b, v) => { const q = Math.hypot(v.x - x, v.z - z); return q < d && (!b || q < b.q) ? { v, q } : b; }, null)?.v || null;
 const nuggets = (k, x, y, z, r, n) => { for (let i = 0; i < n; i++) { const a = k.rand(0, 6.283), b = k.rand(0.15, 1.25); k.ball(x + Math.cos(a) * Math.cos(b) * r, y + Math.sin(b) * r * 0.85, z + Math.sin(a) * Math.cos(b) * r, k.rand(0.08, 0.2), i % 3 ? '#f2b92c' : '#ffd95e', { det: 0 }); } };
 export class Ore {
-  constructor(scene, mat) { const k = new Kit(41); for (const [x, z, s, c] of [[0, 0, 1.7, '#8d8478'], [1.9, 0.7, 1.1, '#9c9284'], [-1.6, 1.1, 1.25, '#857c70'], [-0.7, -1.7, 1.2, '#978d80'], [1.3, -1.5, 0.85, '#8a8074'], [0.4, 2.2, 0.7, '#a0968a']]) { k.rock(x, s * 0.45, z, s, c); nuggets(k, x, s * 0.4, z, s * 0.98, Math.round(s * 13)); } this.m = new T.InstancedMesh(k.build(0), mat, 30); this.m.castShadow = this.m.receiveShadow = true; this.m.frustumCulled = false; this.m.count = 0; scene.add(this.m); this.list = []; }
-  set(L) { this.list = L; const o = new T.Object3D(); L.slice(0, 30).forEach((v, i) => { o.position.set(v.x, v.h - 0.2, v.z); o.rotation.y = i * 2.1; o.scale.setScalar(0.95 + v.k * 0.25); o.updateMatrix(); this.m.setMatrixAt(i, o.matrix); }); this.m.count = Math.min(30, L.length); this.m.instanceMatrix.needsUpdate = true; }
+  constructor(scene, mat) { const k = new Kit(41); for (const [x, z, s, c] of [[0, 0, 1.7, '#8d8478'], [1.9, 0.7, 1.1, '#9c9284'], [-1.6, 1.1, 1.25, '#857c70'], [-0.7, -1.7, 1.2, '#978d80'], [1.3, -1.5, 0.85, '#8a8074'], [0.4, 2.2, 0.7, '#a0968a']]) { k.rock(x, s * 0.45, z, s, c); nuggets(k, x, s * 0.4, z, s * 0.98, Math.round(s * 13)); } this.m = new T.InstancedMesh(k.build(0), mat, 30); this.at = [0, 0]; this.m.castShadow = this.m.receiveShadow = true; this.m.frustumCulled = false; this.m.count = 0; scene.add(this.m); this.list = []; }
+  set(L) { this.list = L; this.fill(); }
+  // on ne dessine que les trente filons les plus proches
+  show(x, z) { if (this.list.length > 30 && Math.hypot(x - this.at[0], z - this.at[1]) > 200) { this.at = [x, z]; this.fill(); } }
+  fill() { const [x, z] = this.at, L = this.list.map((v, i) => [Math.hypot(v.x - x, v.z - z), v, i]); if (L.length > 30) L.sort((a, b) => a[0] - b[0]); const o = new T.Object3D(); L.slice(0, 30).forEach(([, v, i], n) => { o.position.set(v.x, v.h - 0.2, v.z); o.rotation.y = i * 2.1; o.scale.setScalar(0.95 + v.k * 0.25); o.updateMatrix(); this.m.setMatrixAt(n, o.matrix); }); this.m.count = Math.min(30, L.length); this.m.instanceMatrix.needsUpdate = true; }
 }
 
 /* ---------- la mine, à chaque époque ---------- */
