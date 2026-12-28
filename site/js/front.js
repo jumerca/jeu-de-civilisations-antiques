@@ -31,7 +31,7 @@ export function front(o) {
   function hide() { open = false; war.sel.clear(); document.body.classList.remove('guerre'); $('troupe').hidden = true; }
   function hint() {
     const n = war.mine.length, s = chosen(); if (hire) return; if (!n && !war.barracks().length) return say('Il vous faut une caserne pour former des escouades'); if (!n) return say(war.queue.length ? 'Votre première escouade s’entraîne' : 'Formez votre première escouade');
-    say(!s.length ? 'Touchez une escouade, ou « Toutes »' : s.length > 1 ? `${s.length} escouades : touchez une destination ou un ennemi` : `${name(s[0])} : touchez une destination ou un ennemi`);
+    say(!s.length ? 'Touchez une escouade, ou « Toutes »' : s.length > 1 ? `${s.length} escouades : touchez une destination ou un ennemi` : `${name(s[0])} : touchez une destination ou un ennemi`);
   }
   function fill() {
     ranks(); const key = [hire, war.state(), war.civ(), war.mine.map(s => s.id), war.queue.map(q => q.kind), war.barracks().length].join('/'); if (key !== sig) {

@@ -27,7 +27,9 @@ En ligne : https://jumerca.github.io/jeu-de-civilisations-antiques/ (sans compte
 - `carry.js` : transfert d'une partie par un lien
 - `gifts.js` : forces et faiblesses de chaque peuple (règles et textes)
 - `buildings.js`, `later.js` et un fichier par peuple : dessin des bâtiments
-- `world.js`, `nature.js`, `people.js` : terrain, arbres, habitants et animaux
+- `gfx.js` : textures dessinées par le programme, reflets, ombres douces, halos, couleurs (quatre niveaux, choisis selon la vitesse de l'appareil)
+- `flora.js` : dessin des arbres, des feuillages et de l'herbe
+- `world.js`, `nature.js`, `people.js` : terrain et matières, forêts, habitants et animaux
 - `eco.js`, `war.js`, `troops.js`, `front.js` : ressources et combats
 - `empires.js` : empires rivaux (ville, époques, armées, vagues d'attaque)
 - `walls.js` : remparts, portes, brèches et leur allure par peuple et par époque
@@ -53,6 +55,7 @@ node v1.mjs 9024 debut    # villageois, réserves, sauvegarde (aussi : mine, mar
 node v2.mjs 9025 filons   # filons d'or sur les six territoires (aussi : mines 3, troupes 2, vitesse)
 node t7.mjs 9026 suite    # technologies (aussi : panneau, regles, ancien, ecoles 2)
 node x1.mjs 9027 murs     # remparts et brouillard (aussi : brume, regles, assaut, defense, trous, ancien, vitesse, allures 2)
+node g1.mjs 9029 vues rome2 0 # graphismes et interface, images dans shots/ (aussi : gens rome2 1, faubourg rome2,japan3, ecrans 412 860 rome2, batir rome2, vitesse)
 node m1.mjs 9028 regles 2 # grandes cartes et faubourgs (aussi : empreinte, ancienne, etendre, creer, terres, rivale, ville rome5 18, carte ile 3)
 node f2.mjs 9002 viking   # durée d'une partie automatique
 ```
